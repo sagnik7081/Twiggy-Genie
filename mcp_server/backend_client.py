@@ -22,14 +22,11 @@ class BackendAPIError(Exception):
 
 def current_bearer_token() -> str:
     """Get the verified bearer token for the current MCP request."""
-
     access_token = get_access_token()
-
     if access_token is None:
         raise ToolError(
             "Authentication required. Please connect using a valid Twiggy token."
         )
-
     return access_token.token
 
 
@@ -41,7 +38,6 @@ async def backend_request(
     json_body: dict[str, Any] | None = None,
 ) -> Any:
     """Send an authenticated request to the Twiggy FastAPI backend."""
-
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
@@ -50,9 +46,8 @@ async def backend_request(
     try:
         async with httpx.AsyncClient(
             base_url=BACKEND_API_URL,
-            timeout=20.0,
+            timeout=45.0,
         ) as client:
-
             response = await client.request(
                 method=method,
                 url=path,
@@ -60,7 +55,6 @@ async def backend_request(
                 params=params,
                 json=json_body,
             )
-
     except httpx.RequestError as exc:
         raise BackendAPIError(
             503,
@@ -78,7 +72,6 @@ async def backend_request(
             if isinstance(response_data, dict)
             else response_data
         )
-
         raise BackendAPIError(response.status_code, detail)
 
     return response_data

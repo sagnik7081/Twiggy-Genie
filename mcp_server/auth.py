@@ -12,17 +12,16 @@ class TwiggyTokenVerifier(TokenVerifier):
 
     async def verify_token(self, token: str) -> AccessToken | None:
         """Return authenticated user information or None for an invalid token."""
-
         if not token or not token.strip():
             return None
 
         try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
+            # Allow extra time for a sleeping Neon compute to resume.
+            async with httpx.AsyncClient(timeout=30.0) as client:
                 response = await client.get(
                     f"{BACKEND_API_URL}/api/auth/me",
                     headers={"Authorization": f"Bearer {token}"},
                 )
-
         except httpx.RequestError as exc:
             raise RuntimeError(
                 "Unable to contact the Twiggy backend for token verification."

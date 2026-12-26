@@ -44,7 +44,7 @@ def get_agent_settings() -> AgentSettings:
     mcp_url = os.getenv(
         "MCP_SERVER_URL",
         DEFAULT_MCP_SERVER_URL,
-    ).strip().rstrip("/")
+    ).strip()
 
     if not model:
         raise RuntimeError("GROQ_MODEL cannot be empty.")
