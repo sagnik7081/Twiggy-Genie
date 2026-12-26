@@ -96,7 +96,7 @@ Dietary and allergen eligibility is enforced by the backend using the catalog an
 
 ```bash
 git clone https://github.com/sagnik7081/Twiggy-Genie
-cd Twiggy-Genine
+cd Twiggy-Genie
 
 python -m venv venv
 ```
