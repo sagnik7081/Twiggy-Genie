@@ -95,8 +95,8 @@ Dietary and allergen eligibility is enforced by the backend using the catalog an
 ### 1. Clone and create an environment
 
 ```bash
-git clone <PUBLIC_GITHUB_REPOSITORY_URL>
-cd <REPOSITORY_DIRECTORY>
+git clone https://github.com/sagnik7081/Twiggy-Genie
+cd Twiggy-Genine
 
 python -m venv venv
 ```
