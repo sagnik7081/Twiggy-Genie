@@ -1,0 +1,58 @@
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+
+# Test and tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend dependencies and build outputs
+node_modules/
+dist/
+build/
+
+# Logs
+*.log
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+
+
+# Backup files
+*.bak
+*.bak.*
+
+# Evaluation output artifacts
+evaluation/results/
+
+# Temporary development patch scripts
+/apply_context_optimization.py
+/apply_discovery_and_dish_search_fixes.py
+/evaluation/apply_agent_ordering_workflow_fixes.py
+/evaluation/apply_agent_search_fixes.py
+/evaluation/apply_groq_token_optimization.py

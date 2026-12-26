@@ -1,0 +1,6 @@
+# Complete local development installation
+-r backend/requirements.txt
+-r mcp/requirements-mcp.txt
+
+# Testing
+pytest>=8,<10
