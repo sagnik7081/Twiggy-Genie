@@ -12,7 +12,7 @@
 
 <br />
 
-**Order food through natural language. Discover restaurants, explore menus, and manage your food orders with an AI-powered assistant.**
+**Order food through natural language. Discover restaurants, explore menus, and manage food orders with an AI-powered assistant.**
 
 <br />
 
@@ -25,14 +25,12 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?style=flat-square&logo=langchain&logoColor=white)
 ![Groq](https://img.shields.io/badge/Groq-F55036?style=flat-square)
-![MCP](https://img.shields.io/badge/MCP-8%20tools-6C47FF?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-22%20passed-2EA44F?style=flat-square&logo=pytest&logoColor=white)
-![Status](https://img.shields.io/badge/status-deployed-2EA44F?style=flat-square)
+![MCP](https://img.shields.io/badge/MCP-9%20tools-6C47FF?style=flat-square)
 
 <br />
 
 [🚀 Live app](#-live-application) •
-[✨ Features](#-what-can-twiggy-genie-do) •
+[✨ Features](#-features) •
 [🧠 Architecture](#-agent-and-mcp-architecture) •
 [🛠️ Setup](#️-local-development-setup) •
 [📡 API](#-backend-api-endpoints) •
@@ -43,24 +41,22 @@
 
 ---
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Hand%20gestures/Waving%20Hand.png" alt="" width="28" /> Overview
+## 👋 Overview
 
-Twiggy Genie is a conversational food-ordering application that lets users interact with restaurants and menus through an AI assistant.
+Twiggy Genie is a conversational food-ordering application. Users can discover restaurants, inspect menus, and get recommendations filtered against their authenticated dietary profile and catalog allergen labels.
 
-The application combines a web frontend, FastAPI commerce backend, PostgreSQL database, authenticated Streamable HTTP MCP server, and a LangGraph agent powered by Groq.
-
-Users can discover restaurants, receive menu recommendations based on their authenticated dietary profile, add dishes to their cart using natural language, and complete checkout through an explicit user-approval workflow.
+The application combines a web frontend, a FastAPI commerce backend, PostgreSQL, an authenticated Streamable HTTP MCP server, and a LangGraph agent powered by Groq. For a clear order request, the agent verifies menu items, updates the cart, and presents a backend-generated preview for explicit user approval.
 
 > [!IMPORTANT]
-> **The AI model cannot independently approve or place an order.** Every order requires explicit, backend-verified user approval.
+> **The AI model cannot approve or place an order.** Every order requires explicit user approval, and the backend verifies the approval before creating the order.
 
 <details>
 <summary><b>📑 Table of contents</b></summary>
 
 - [🚀 Live application](#-live-application)
 - [📊 Project status](#-project-status)
-- [✨ What can Twiggy Genie do?](#-what-can-twiggy-genie-do)
-- [⭐ Key features](#-key-features)
+- [✨ Features](#-features)
+- [🛒 Cart quantity behavior](#-cart-quantity-behavior)
 - [🧠 Agent and MCP architecture](#-agent-and-mcp-architecture)
 - [🧰 Technology stack](#-technology-stack)
 - [📁 Repository structure](#-repository-structure)
@@ -80,16 +76,16 @@ Users can discover restaurants, receive menu recommendations based on their auth
 
 | Component | URL |
 |---|---|
-| 🌐 Web application | https://twiggy-genie-azuk.onrender.com |
-| ⚙️ Backend API | https://twiggy-genie-azuk.onrender.com |
+| 🌐 Web application and backend | https://twiggy-genie-azuk.onrender.com |
 | 📘 Swagger / OpenAPI documentation | https://twiggy-genie-azuk.onrender.com/docs |
 | 🔌 MCP Streamable HTTP endpoint | https://twiggy-genie-azuk.onrender.com/mcp/ |
+| 💚 Health check | https://twiggy-genie-azuk.onrender.com/health |
 | 🐙 GitHub repository | https://github.com/sagnik7081/Twiggy-Genie |
 
-**Deployment architecture:** The frontend, FastAPI backend, and MCP server are hosted through a single Render web service. PostgreSQL persistence is provided by a hosted Neon database.
+The frontend, FastAPI backend, agent integration, and MCP endpoint are hosted by a Render web service. PostgreSQL is hosted separately on Neon. The MCP endpoint path includes its trailing slash.
 
 > [!WARNING]
-> **Hosting note:** The application currently uses Render's Free instance, which can spin down after inactivity. The first request after inactivity may take 50 seconds or longer to respond. Verify service availability before competition demonstrations.
+> The Render Free service may spin down after inactivity. The first request afterward can take 50 seconds or longer. Check service availability before a live demonstration.
 
 ---
 
@@ -97,154 +93,121 @@ Users can discover restaurants, receive menu recommendations based on their auth
 
 | Component | Status |
 |---|---|
-| Web frontend | ✅ Implemented and deployed |
-| FastAPI commerce API | ✅ Implemented and deployed |
-| PostgreSQL persistence | ✅ Hosted database configured |
-| Authenticated MCP server | ✅ Implemented and deployed |
-| LangGraph AI agent | ✅ Implemented and deployed |
-| Restaurant and dish catalog | ✅ Seed data included |
-| Order approval workflow | ✅ Implemented and tested |
-| Order tracking and history | ✅ Implemented and tested |
-| Automated tests | ✅ 22 tests passed in the latest recorded test run |
-| Live application testing | ✅ Core ordering workflow manually verified |
+| Web frontend (`frontend/`) | Deployed and served by the application service |
+| FastAPI commerce API (`backend/`) | Deployed on Render |
+| PostgreSQL persistence | Hosted on Neon |
+| Authenticated MCP server (`mcp_server/`) | Streamable HTTP endpoint deployed |
+| LangGraph agent (`agent/`) | Implemented and evaluated locally with Groq |
+| Restaurant and dish catalog (`data/`) | Seed data included |
+| Order preview and approval workflow | Implemented; backend verifies approval before placement |
+| Exact natural-language cart quantity updates | Implemented in the update; validate the updated local and deployed flow before describing it as production-tested |
+| Automated tests and intent evaluation | Available; see [Evaluation and automated testing](#-evaluation-and-automated-testing) |
+
+The public application and authenticated MCP endpoint are deployed on Render. The competition requirement is to keep them available through **January 31, 2027**.
 
 ---
 
-## ✨ What can Twiggy Genie do?
+## ✨ Features
 
-Twiggy Genie combines an AI-driven conversational experience with conventional application controls. Not every operation needs to be performed by the AI.
+Twiggy Genie combines an AI conversational experience with direct application controls. Not every operation needs to be performed by the AI.
 
-### <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Robot.png" alt="" width="26" /> 1. What the AI agent can do
+### 🤖 AI-assisted discovery and ordering
 
-The LangGraph agent understands natural-language food requests and uses authenticated MCP tools to interact with the commerce backend.
-
-| Capability | Example user request |
+| Capability | Example request |
 |---|---|
-| 🔎 Restaurant discovery | "Find vegetarian restaurants in Bengaluru." |
-| ⭐ Restaurant filtering | "Show me restaurants with good ratings." |
-| 📖 Menu exploration | "What dishes are available at Sweet Corner 85?" |
-| 🍽️ Dish recommendations | "Recommend something light for dinner." |
-| 🥗 Dietary filtering | "Find vegetarian food options." |
-| 🥜 Allergen-aware discovery | "Find dishes without peanuts." |
-| 💰 Budget-based discovery | "Recommend dishes under ₹500." |
-| ⏱️ Delivery-time filtering | "Find food that can arrive within 30 minutes." |
-| 🛒 Add items to cart | "Add one Idli Sambar Combo to my cart." |
-| ➕ Add another existing item | "Add one more Idli Sambar Combo from the same restaurant." |
-| 👀 View cart | "What is currently in my cart?" |
-| 📦 Track orders | "Track my latest order." |
-| ❌ Request cancellation | "Cancel my order." |
+| 🔎 Restaurant discovery | “Find vegetarian restaurants in Bengaluru.” |
+| ⭐ Restaurant filtering | “Show me restaurants with good ratings.” |
+| 📖 Menu exploration | “What dishes are available at Sweet Corner 85?” |
+| 🍽️ Dish recommendations | “Recommend something light for dinner.” |
+| 🥗 Dietary filtering | “Find vegetarian food options.” |
+| 🥜 Allergen-aware discovery | “Find dishes without peanuts.” |
+| 💰 Budget-based discovery | “Recommend dishes under ₹500.” |
+| ⏱️ Delivery-time filtering | “Find food that can arrive within 30 minutes.” |
+| 🛒 Cart updates | “Add one Idli Sambar Combo to my cart.” |
+| 🔢 Exact quantity changes | “Change the quantity of Idli Sambar (Combo) to 1.” |
+| 👀 Cart review | “What is currently in my cart?” |
+| 📦 Order tracking | “Track my latest order.” |
+| ❌ Cancellation request | “Cancel my order.” |
 
-For ordering requests, the agent verifies the restaurant and menu item before attempting to add it. It uses the actual dish ID returned by the backend rather than inventing identifiers.
+For ordering requests, the agent verifies the restaurant and menu item before changing the cart. It uses identifiers returned by the backend rather than inventing dish IDs.
 
-When a user asks to add another copy of an item already in the cart, the agent retrieves the current cart and uses the verified dish ID.
-
-### <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Shopping%20Cart.png" alt="" width="26" /> 2. What the user controls through the interface
-
-Certain operations are intentionally kept under direct user control.
+### 🖱️ Direct user controls
 
 | Operation | How the user performs it |
 |---|---|
-| Increase item quantity | Click the `+` button in the cart |
-| Decrease item quantity | Click the `−` button in the cart |
-| Remove a dish | Click Remove |
-| Review the cart | Inspect the cart panel |
-| Generate or refresh an order preview | Click Preview order |
-| Approve an order | Use the explicit approval action |
-| Place an order | Use the Place order action after approval |
+| Increase or decrease item quantity | Use the cart’s `+` and `−` buttons |
+| Set a quantity precisely | Request a supported exact quantity in chat, or use the cart controls |
+| Remove a dish | Use Remove in the cart |
+| Review an order preview | Use the preview shown in the application |
+| Approve and place an order | Use the explicit approval and placement actions |
 | View previous orders | Open Order history |
-| Inspect order details | Click View details |
-| Refresh delivery status | Click Refresh status |
+| Inspect order details | Select View details |
+| Refresh delivery status | Select Refresh status |
 
-<details>
-<summary><b>🤔 Why are these operations handled separately?</b></summary>
+The AI handles discovery, recommendations, and verified cart updates. The interface keeps review, approval, and order placement under direct user control.
 
-<br />
-
-The AI agent is primarily responsible for understanding requests, discovering food, recommending dishes, and performing verified cart additions.
-
-The frontend provides direct controls for precise cart adjustments and checkout. This avoids introducing unnecessary AI tool calls for simple actions that are already easier to perform through the interface.
-
-For example, if a cart contains two Idli Sambar Combos and the user wants only one, the user can simply click `−` once.
-
-</details>
-
-### 🔄 3. How AI ordering and checkout work
-
-The ordering workflow separates AI-assisted actions from explicit user approval.
+### 🔄 Ordering and approval flow
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor User
-    participant Genie as Genie (LangGraph agent)
+    participant Agent as Genie (LangGraph agent)
     participant Backend as Commerce backend
     participant UI as Application interface
 
-    User->>Genie: Ask to find food or add a specific dish
-    Genie->>Backend: Search restaurants and retrieve relevant menus
-    Backend-->>Genie: Dietary, allergen, and availability checks applied
-    Genie->>Backend: Add the verified dish to the cart
-    Backend-->>UI: Authoritative order preview, pending approval recorded
-    User->>UI: Review the order and explicitly approve it
-    User->>UI: Complete order placement
-    UI->>Backend: Place order
-    Backend-->>UI: Approval verified, order created
+    User->>Agent: Ask to find food or change the cart
+    Agent->>Backend: Search restaurants, menus, or current cart
+    Backend-->>Agent: Return verified catalog and cart data
+    Agent->>Backend: Apply a verified cart change
+    Backend-->>UI: Return a fresh preview and pending approval
+    User->>UI: Review and explicitly approve the order
+    User->>UI: Choose Place order
+    UI->>Backend: Submit the approval ID
+    Backend-->>UI: Verify approval and create the order
 ```
 
-1. The user asks Genie to find food or add a specific dish.
-2. The agent searches restaurants and retrieves relevant menus.
-3. Dietary, allergen, and availability restrictions are checked.
-4. The agent adds the verified dish to the cart.
-5. The application generates an authoritative order preview and records pending approval.
-6. The user reviews the order and explicitly approves it through the interface.
-7. The user completes order placement through the application.
-8. The backend verifies the approval and creates the order.
-
-The AI model cannot independently approve or place an order.
-
-### 🔢 4. Cart quantity behaviour
-
-Twiggy Genie supports two distinct operations:
-
-- **Add another item:** The agent can add one or more additional units to an existing cart line through natural language.
-- **Set an exact quantity:** The user uses the `+` and `−` controls to reach the desired quantity.
-
-The application also supports removing a cart item entirely.
-
----
-
-## ⭐ Key features
-
-- 📍 Restaurant discovery based on the authenticated user's city.
-- 📖 Menu inspection using verified restaurant identifiers.
-- 🥗 Dietary filtering for supported diet profiles.
-- 🥜 Catalog-based allergen eligibility checks.
-- 🏷️ Exact catalog allergen identifiers instead of assumed allergen equivalences.
-- 💰 Dish-level price and delivery-time filtering.
-- 🤖 AI-powered cart additions using verified menu item IDs.
-- 🧩 Existing-cart item matching through an authoritative cart lookup.
-- ➕ Direct cart quantity controls.
-- 🧾 Backend-generated order previews.
-- 💾 Persistent approval records.
-- ✅ Explicit user approval before order placement.
-- 📦 Order tracking and cancellation workflows.
-- 🕘 Order history and delivery-status updates.
-- 🔐 Authenticated MCP access using bearer-token verification.
+1. The user asks Genie to find food or update the cart.
+2. The agent retrieves the relevant restaurant, menu, or cart data from the backend.
+3. The backend applies dietary, allergen, availability, and cart rules using its authoritative data.
+4. After a successful cart change, the application obtains a fresh order preview and records pending approval.
+5. The user reviews the preview and explicitly approves it in the interface.
+6. The user chooses to place the order.
+7. The backend verifies approval and creates the order.
 
 ### 🛡️ Dietary and allergen safety
 
-Dietary and allergen eligibility is enforced by the backend using the authenticated profile and catalog data.
-
-Allergen labels are treated as exact identifiers. Different labels must not be assumed equivalent.
+Dietary and allergen eligibility is enforced by the backend using the authenticated profile and catalog data. Allergen labels are exact identifiers; different labels must not be assumed equivalent.
 
 > [!CAUTION]
-> Catalog eligibility does not guarantee ingredient accuracy, kitchen handling practices, or the absence of cross-contact. Users with allergies should confirm preparation details directly with the restaurant.
+> Catalog eligibility is not a medical guarantee. It cannot confirm ingredient accuracy, kitchen handling practices, or the absence of cross-contact. Users with allergies should confirm preparation details directly with the restaurant.
+
+---
+
+## 🛒 Cart quantity behavior
+
+Twiggy Genie supports distinct operations for adding items and setting an exact quantity:
+
+- **Add or increment:** `add_to_cart` adds units to a cart line. For an existing-cart request, the agent retrieves the current cart and uses the verified dish ID from the matching line.
+- **Set an exact quantity:** `set_cart_item_quantity` replaces a cart line’s quantity; it does not increment it. Supported quantities are from **1 to 99**. Use Remove to delete a cart item.
+- **Match safely:** Before an exact quantity change, the agent retrieves the current cart and uniquely matches the requested dish. If the item is missing, the match is ambiguous, or a named restaurant does not match, it asks for clarification and leaves the cart unchanged.
+- **Refresh approval:** A successful natural-language cart change obtains a fresh order preview and pending approval. It never places the order.
+
+The web cart’s `+` and `−` controls remain available for direct adjustments.
+
+### Confirmation ID and approval lifecycle
+
+The backend generates `confirmation_id` when `/api/orders/preview` validates the current cart. It is not hardcoded, invented by the language model, or accepted from a natural-language response.
+
+The backend stores the confirmation with the cart ID, cart version, immutable cart snapshot, total, expiry, and single-use state. After a successful cart change, the agent adapter passes the confirmation ID to `/api/orders/approvals` to create a persistent approval record associated with the authenticated user and conversation.
+
+The user approves the preview in the interface. `/api/orders/place` receives the `approval_id`; before creating an order, the backend rechecks ownership, expiry, approval state, snapshot integrity, and the current cart. High-value orders may also require the additional approval recorded through the dedicated additional-approval endpoint.
 
 ---
 
 ## 🧠 Agent and MCP architecture
 
-The application uses the Model Context Protocol (MCP) to connect the LangGraph agent with authenticated commerce operations.
+The MCP server connects the LangGraph agent to authenticated commerce operations.
 
 ```mermaid
 flowchart LR
@@ -257,55 +220,25 @@ flowchart LR
     API --> DB[(🐘 PostgreSQL<br/>Neon)]
 ```
 
-### 🔧 MCP server tools
+### 🔧 MCP tools
 
-The MCP server registers eight tools:
+The authenticated MCP server registers nine tools:
 
-| # | Tool | Exposed to the LangGraph model |
+| # | Tool | Exposed directly to the model |
 |---|---|:---:|
 | 1 | `search_restaurants` | ✅ |
 | 2 | `get_menu` | ✅ |
 | 3 | `add_to_cart` | ✅ |
 | 4 | `view_cart` | ✅ |
-| 5 | `preview_order` | 🔒 |
-| 6 | `place_order` | 🔒 |
-| 7 | `track_order` | ✅ |
-| 8 | `cancel_order` | ✅ |
+| 5 | `set_cart_item_quantity` | ✅ |
+| 6 | `preview_order` | 🔒 No |
+| 7 | `place_order` | 🔒 No |
+| 8 | `track_order` | ✅ |
+| 9 | `cancel_order` | ✅ |
 
-### 🎯 Model-facing tools
+The model receives seven tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `set_cart_item_quantity`, `track_order`, and `cancel_order`. `preview_order` and `place_order` are not exposed directly to the model.
 
-Only six tools are exposed directly to the LangGraph model:
-
-- `search_restaurants`
-- `get_menu`
-- `add_to_cart`
-- `view_cart`
-- `track_order`
-- `cancel_order`
-
-`preview_order` and `place_order` are not exposed directly to the LLM.
-
-After a successful AI cart addition, the agent adapter obtains the authoritative order preview and registers a persistent pending-approval record.
-
-Order placement remains a separate application action requiring backend-verified approval. This protects against accidental or unauthorized order placement.
-
-### 🧩 Existing-cart item resolution
-
-For requests such as:
-
-> "Add one more Idli Sambar Combo from Sweet Corner 85 to my existing cart."
-
-The workflow is:
-
-1. Detect an existing-cart addition request.
-2. Retrieve the authenticated user's current cart.
-3. Match the requested dish against the existing cart items.
-4. Verify the restaurant when specified.
-5. Retrieve the actual `dish_id` from the matching cart item.
-6. Add the requested additional quantity.
-7. Generate a fresh order preview and pending approval.
-
-The workflow does not invent dish IDs or guess when a matching item is missing or ambiguous.
+The `add_to_cart` and `set_cart_item_quantity` adapters obtain an authoritative fresh preview and register a persistent pending-approval record after a successful cart change. The backend—not the model—controls order approval and placement.
 
 ---
 
@@ -313,19 +246,17 @@ The workflow does not invent dish IDs or guess when a matching item is missing o
 
 | Layer | Technologies |
 |---|---|
-| 🎨 Frontend | HTML, CSS, Vanilla JavaScript |
-| ⚙️ Backend | Python, FastAPI |
+| 🎨 Frontend | HTML, CSS, vanilla JavaScript |
+| ⚙️ Backend | Python 3.11, FastAPI |
 | 🗄️ Database | PostgreSQL, SQLAlchemy, Psycopg |
 | 🧠 Agent orchestration | LangGraph, LangChain |
-| ⚡ Runtime LLM provider | Groq |
+| ⚡ Runtime language model | Groq; model configured through `GROQ_MODEL` |
 | 🧪 Evaluated model configuration | `qwen/qwen3.8-27b` |
 | 🔌 Tool integration | MCP, Streamable HTTP |
 | 🔐 Authentication | JWT bearer-token authentication |
-| ✅ Testing | Pytest, intent evaluation runner |
+| ✅ Testing | Pytest and an intent evaluation runner |
 | ☁️ Deployment | Render |
 | 🐘 Hosted database | Neon PostgreSQL |
-
-The Groq model is configurable through `GROQ_MODEL`.
 
 ---
 
@@ -333,49 +264,24 @@ The Groq model is configurable through `GROQ_MODEL`.
 
 ```text
 Twiggy-Genie/
-│
-├── agent/
-│   ├── graph.py
-│   ├── tools.py
-│   ├── order_routing.py
-│   ├── llm.py
-│   └── mcp_client.py
-│
-├── backend/
+├── agent/                 # LangGraph agent, LLM configuration, MCP adapters, approvals
+├── backend/               # FastAPI routes, database models, services, and tests
 │   ├── app/
 │   │   ├── api/
 │   │   ├── db/
 │   │   ├── schemas/
 │   │   ├── services/
 │   │   └── main.py
-│   │
 │   └── tests/
-│
-├── data/
-│   └── Restaurant and dish seed data
-│
-├── evaluation/
-│   ├── Intent evaluation scripts
-│   └── Results directory
-│
-├── frontend/
-│   ├── HTML files
-│   ├── CSS files
-│   └── JavaScript files
-│
-├── mcp/
-│   └── requirements-mcp.txt
-│
-├── mcp_server/
-│   ├── server.py
-│   ├── tools.py
-│   ├── auth.py
-│   └── backend_client.py
-│
+├── data/                  # Restaurant, dish, and intent datasets
+├── evaluation/            # Intent evaluation and regression runners
+├── frontend/              # Browser UI: HTML, CSS, and JavaScript
+├── mcp/                   # MCP-related dependency manifest
+├── mcp_server/            # Authenticated MCP server and nine tool definitions
 ├── requirements.txt
-├── .env.example
-├── DB_SETUP.md
-├── ARCHITECTURE.md
+├── .env.example           # Environment-variable template; placeholders only
+├── DB_SETUP.md            # Local PostgreSQL setup notes
+├── ARCHITECTURE.md        # System architecture and design decisions
 └── README.md
 ```
 
@@ -383,39 +289,34 @@ Twiggy-Genie/
 
 ## 🛠️ Local development setup
 
-### 📋 Prerequisites
+### Prerequisites
 
 - Python 3.11.x
 - PostgreSQL
 - Git
-- Groq API key for live agent interactions
+- A Groq API key for live agent interactions
 
-### 1️⃣ Clone the repository
+### 1. Clone the repository and create an environment
 
 ```bash
 git clone https://github.com/sagnik7081/Twiggy-Genie.git
 cd Twiggy-Genie
-```
-
-Create and activate a virtual environment:
-
-```bash
 python -m venv venv
 ```
 
-Windows CMD:
+Activate the virtual environment on Windows CMD:
 
 ```cmd
 venv\Scripts\activate
 ```
 
-macOS/Linux:
+On macOS or Linux:
 
 ```bash
 source venv/bin/activate
 ```
 
-### 2️⃣ Install dependencies
+### 2. Install dependencies
 
 From the repository root:
 
@@ -423,9 +324,9 @@ From the repository root:
 python -m pip install -r requirements.txt
 ```
 
-### 3️⃣ Configure environment variables
+### 3. Configure environment variables
 
-Copy the environment template:
+Copy the template.
 
 Windows CMD:
 
@@ -433,50 +334,49 @@ Windows CMD:
 copy .env.example .env
 ```
 
-Configure the variables used by the application:
+macOS or Linux:
+
+```bash
+cp .env.example .env
+```
+
+Configure local values for the variables used by the services:
 
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string |
-| `JWT_SECRET_KEY` | Secret used for signing and verifying application tokens |
+| `JWT_SECRET_KEY` | Secret used to sign and verify application tokens |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime |
-| `GROQ_API_KEY` | Groq API key |
-| `GROQ_MODEL` | Model identifier |
-| `BACKEND_API_URL` | Backend base URL used by the MCP service |
-| `MCP_SERVER_URL` | MCP resource URL |
-| `MCP_HOST` | MCP bind host |
-| `MCP_PORT` | MCP listening port |
 | `ORDER_SIMULATOR_STEP_SECONDS` | Order-status simulator progression interval |
+| `GROQ_API_KEY` | Private Groq API key |
+| `GROQ_MODEL` | Groq model identifier; evaluated configuration: `qwen/qwen3.8-27b` |
+| `BACKEND_API_URL` | Backend base URL used by the MCP service |
+| `MCP_SERVER_URL` | MCP server’s externally reachable resource URL |
+| `MCP_HOST` | MCP bind host; commonly `0.0.0.0` in a container |
+| `MCP_PORT` | MCP listening port |
 
-Use local values during development and separate production values in the deployment environment.
+The service defaults are defined in the corresponding configuration modules. Keep `.env` out of Git and do not put real credentials in `.env.example`.
 
 > [!WARNING]
 > Never commit `.env`, database passwords, API keys, or production secrets.
 
-### 4️⃣ Set up PostgreSQL
+### 4. Create and seed PostgreSQL
 
-Follow `DB_SETUP.md` to create and configure the local database.
+Follow [`DB_SETUP.md`](DB_SETUP.md) to create the local database and configure its user. Set `DATABASE_URL` before starting the backend.
 
-Configure `DATABASE_URL` before starting the application.
-
-Run the catalog seeder:
+Run the catalog seeder from the backend directory:
 
 ```bash
 cd backend
 python -m app.db.seed
-```
-
-Return to the project root:
-
-```bash
 cd ..
 ```
 
 The seeder is designed to be idempotent.
 
-### 5️⃣ Start the application
+### 5. Start the FastAPI backend
 
-From the repository root, start FastAPI:
+From the repository root:
 
 ```bash
 cd backend
@@ -486,26 +386,31 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 | What | Local URL |
 |---|---|
 | Application and API base URL | `http://127.0.0.1:8000` |
-| Swagger documentation | `http://127.0.0.1:8000/docs` |
+| Swagger / OpenAPI documentation | `http://127.0.0.1:8000/docs` |
+| Health check | `http://127.0.0.1:8000/health` |
 | MCP Streamable HTTP endpoint | `http://127.0.0.1:8000/mcp/` |
 
-For standalone MCP-server development, the server entry point is:
+### 6. Start the MCP server when running it separately
+
+For standalone MCP-server development, open a second terminal at the repository root, activate the virtual environment, and run:
 
 ```bash
 python -m mcp_server.server
 ```
 
-Use the service configuration appropriate to the local development setup.
+The MCP bind host, port, backend URL, and public resource URL come from the MCP configuration and environment. The deployed service integrates the MCP endpoint with the application service.
+
+### 7. Start the frontend separately when needed
+
+Serve `frontend/` using VS Code Live Server or another static-file server. Configure its API base URL to point to the running FastAPI backend. For local development, this is normally `http://127.0.0.1:8000`.
+
+Before deployment, confirm the frontend’s actual API-base-URL setting in `frontend/js/app.js`; do not assume a localhost URL will work on the public site.
 
 ---
 
 ## 🎮 Demo access
 
-Open the live application:
-
-👉 https://twiggy-genie-azuk.onrender.com
-
-Use **Try Demo** on the landing page to access the demo experience.
+Open the live application at https://twiggy-genie-azuk.onrender.com and choose **Try Demo** on the landing page.
 
 The demonstrated test profile used:
 
@@ -515,60 +420,47 @@ The demonstrated test profile used:
 | 🥗 Diet | Vegetarian |
 | 🥜 Allergen restriction | Peanut |
 
-The demo can be used to explore restaurants, inspect menus, test AI cart additions, and exercise the approval workflow.
+The demo can be used to explore restaurants, inspect menus, try AI-assisted cart changes, and exercise the approval workflow.
 
-Do not place personal credentials or production secrets in this README.
+The evaluation flow obtains a fresh profile-bound token through `POST /api/eval/token`. Never publish personal credentials, production secrets, database passwords, or API keys in this file.
 
 ---
 
 ## 📡 Backend API endpoints
 
-The following endpoints support the application's commerce workflow.
+The routes used by the application and evaluation flow include:
 
-| Method | Endpoint | Purpose |
+| Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/eval/token` | Evaluation token/profile bootstrap |
-| `GET` | `/api/auth/me` | Retrieve authenticated profile |
+| `POST` | `/api/eval/token` | Evaluation token and profile bootstrap |
+| `GET` | `/api/auth/me` | Read the authenticated user profile |
 | `GET` | `/api/restaurants` | Search and filter restaurants |
 | `GET` | `/api/restaurants/{restaurant_id}/menu` | Retrieve a restaurant menu |
 | `GET` | `/api/cart` | Retrieve the current cart |
 | `POST` | `/api/cart/items` | Add a dish or increment its quantity |
-| `PATCH` | `/api/cart/items/{dish_id}` | Set an exact cart-item quantity |
-| `DELETE` | `/api/cart/items/{dish_id}` | Remove a dish from the cart |
-| `POST` | `/api/orders/preview` | Generate an order preview |
-| `POST` | `/api/orders/approvals` | Register persistent approval |
-| `POST` | `/api/orders/place` | Place an approved order |
+| `PATCH` | `/api/cart/items/{dish_id}` | Set an exact cart-item quantity (1–99) |
+| `DELETE` | `/api/cart/items/{dish_id}` | Remove a cart item |
+| `POST` | `/api/orders/preview` | Generate a backend-validated order preview |
+| `POST` | `/api/orders/approvals` | Register persistent approval for a preview |
+| `POST` | `/api/orders/approvals/{approval_id}/primary` | Record the primary approval or rejection |
+| `POST` | `/api/orders/approvals/{approval_id}/additional` | Record additional approval when required |
+| `POST` | `/api/orders/place` | Place an order after backend-verified approval |
 | `GET` | `/api/orders/{order_id}` | Retrieve order status |
 | `POST` | `/api/orders/{order_id}/cancel` | Request order cancellation |
 
-🔐 All user-specific commerce operations require authentication.
+User-specific commerce operations require authentication. Verify the complete route list against the deployed OpenAPI document before submitting; the table lists routes exercised in the current application and evaluation flow.
 
 ---
 
 ## 🧪 Evaluation and automated testing
 
-Run the backend test suite from the project root:
+Run the backend test suite from the repository root:
 
 ```bash
 python -m pytest backend/tests -v
 ```
 
-The latest recorded local test run passed **22 tests**.
-
-The test coverage includes:
-
-- Restaurant search and filtering.
-- Dietary and allergen restrictions.
-- Jain eligibility checks.
-- Dish selection and order routing.
-- Existing-cart dish-ID resolution.
-- Rejection of missing or ambiguous cart matches.
-- MCP error handling.
-- Prevention of preview generation after a failed cart update.
-
-### 🎯 Intent evaluation
-
-Run targeted scenarios:
+Run targeted intent scenarios:
 
 ```bash
 python evaluation/run_intent_evaluation.py --intent-ids 29,36 --delay 60
@@ -580,45 +472,41 @@ Run the full intent suite when API quota and time permit:
 python evaluation/run_intent_evaluation.py --delay 60
 ```
 
-Detailed JSON and CSV results are written under `evaluation/results/`.
+The evaluation runner writes JSON and CSV results under `evaluation/results/`. Generated result files are intentionally excluded from the public repository.
 
-Generated result files are intentionally excluded from the public repository.
+The authenticated MCP cart integration test can be run with:
 
-### 📝 Recorded live verification
+```bash
+python -m mcp_server.test_cart_mcp
+```
 
-The deployed application was manually tested on December 27, 2026.
+Run it with the local API and MCP server configured against the same test database. It exercises changing a cart line from quantity 2 to 1.
 
-The following scenarios were successfully verified:
+### Coverage and verification notes
 
-1. Restaurant discovery using city, vegetarian, budget, and peanut-exclusion preferences.
-2. Inspection of restaurant menus and catalog eligibility.
-3. Adding the first dish to the cart through natural language.
-4. Adding another unit of an existing cart item through natural language, using the actual catalog dish ID.
-5. Generating a refreshed order preview.
-6. Explicit approval and order placement through the application interface.
-7. Order history retrieval and delivery-status display.
+The existing tests and evaluation scenarios cover restaurant search, dietary and allergen restrictions, Jain eligibility checks, dish selection and order routing, existing-cart dish-ID resolution, missing or ambiguous cart matches, MCP error handling, and cart update failures.
 
-The deployed regression test for adding another item to an existing cart successfully changed the Idli Sambar Combo quantity from one to two, updating the order total from ₹272 to ₹544.
+The earlier recorded backend regression suite passed 22 tests, and the deployed flow for adding another unit to an existing cart was manually verified. **That recorded run predates the exact-quantity enhancement.** Run the updated tests and integration check before treating exact natural-language quantity changes as verified locally or in production.
 
-An exact quantity-change request through natural language was also tested. The agent identified the current cart contents but did not directly modify the quantity; the user can perform that operation using the cart's `+` and `−` controls.
+The deployed regression test for adding an item to an existing cart previously changed the Idli Sambar Combo quantity from one to two, changing the order total from ₹272 to ₹544. This is a historical verification of the increment flow, not a verification of the newer exact-quantity flow.
 
 > [!NOTE]
-> These results represent the scenarios actually verified and are not a guarantee against every possible failure or competition hidden test.
+> Test results describe only the scenarios actually run; they do not guarantee behavior for every request or competition hidden test.
 
 ---
 
 ## ☁️ Production deployment
 
-### 🏗️ Hosting configuration
+### Hosting configuration
 
 | Component | Hosting |
 |---|---|
 | Frontend and FastAPI backend | Render Web Service |
 | MCP endpoint | Integrated into the deployed application service |
 | PostgreSQL database | Neon |
-| Runtime LLM | Groq |
+| Runtime language model | Groq |
 
-### ⚙️ Render configuration
+### Render configuration
 
 Build command:
 
@@ -638,40 +526,34 @@ Health-check endpoint:
 /health
 ```
 
-Configure all production environment variables in Render's service settings rather than committing them to Git.
+Set production environment variables in Render’s service settings. Do not commit credentials. Keep the deployed MCP endpoint at `/mcp/`, including its trailing slash.
 
-The deployed MCP endpoint must retain its `/mcp/` path, including the trailing slash.
-
-### ✅ Production checklist
+### Production checklist
 
 - [x] Public GitHub repository created.
-- [x] Hosted PostgreSQL configured and catalog seeded.
-- [x] FastAPI service deployed with HTTPS.
-- [x] Frontend deployed.
-- [x] Authenticated MCP endpoint deployed.
-- [x] Eight MCP tools registered.
-- [x] Demo application accessed successfully.
-- [x] Restaurant discovery tested in production.
-- [x] AI cart additions tested in production.
-- [x] Existing-cart natural-language addition tested in production.
-- [x] Order preview and approval flow tested.
-- [x] Order placement tested.
-- [x] Order history and delivery-status display tested.
-- [x] Automated backend regression suite passed.
-- [x] Reconfirm public-service availability and competition submission requirements before the final submission.
+- [x] Hosted PostgreSQL configured on Neon.
+- [x] FastAPI service and frontend deployed on Render.
+- [x] Authenticated MCP Streamable HTTP endpoint deployed.
+- [x] Nine MCP tool definitions configured in the server source.
+- [x] Live application, Swagger UI, and health endpoint published.
+- [x] Restaurant discovery, AI cart additions, order preview, approval, placement, and order history previously tested in production.
+- [ ] Confirm `.env`, API keys, private keys, database credentials, and local database files are absent from the repository and its Git history.
+- [ ] Deploy the exact-quantity MCP/agent enhancement and verify the live MCP tool list.
+- [ ] Run updated regression tests and verify a cart quantity changes from 2 to 1 through chat.
+- [ ] Confirm hosting availability through **January 31, 2027**.
 
 > [!IMPORTANT]
-> The competition requires the public application and MCP endpoint to remain available through **January 31, 2027**. Monitor the hosting configuration and account for Free-instance spin-down behaviour.
+> Competition requirements call for the public application and MCP endpoint to remain available through **January 31, 2027**. Monitor hosting availability and account for Free-instance spin-down behavior.
 
 ---
 
 ## 🤖 AI usage log
 
-- **Groq:** Runtime language-model provider for the LangGraph conversational agent. The evaluated configuration used `qwen/qwen3.8-27b`.
+- **Groq (runtime):** Language-model provider for the LangGraph conversational agent. The evaluated configuration used `qwen/qwen3.8-27b`; the model can be changed through `GROQ_MODEL`.
 - **LangGraph and LangChain:** Agent orchestration, tool registration, and conversation workflow.
-- **MCP:** Authenticated integration between the conversational agent and commerce backend.
-- **ChatGPT:** Development assistance for project planning, debugging, implementation reviews, prompt refinement, regression testing, and documentation.
-- **Human verification:** The project owner integrated the changes, ran the application, executed automated tests, and manually verified the deployed ordering workflow.
+- **MCP:** Authenticated integration between the agent and commerce backend.
+- **ChatGPT (development assistance):** Used for planning, debugging, implementation reviews, prompt and tool-workflow refinement, evaluation interpretation, and documentation. The project owner integrated the changes and ran the application and tests.
+- **Human verification:** The project owner is responsible for running tests and independently checking deployed behavior and competition requirements.
 
 ---
 
