@@ -410,7 +410,7 @@ Configuration is read from environment variables. The exact defaults and validat
 | 💤 | **Availability** | The current Render Free instance can spin down after inactivity and may require a cold start. |
 
 > [!IMPORTANT]
-> The deployed application and MCP endpoint must remain accessible through **January 11, 2027**, according to the competition requirement.
+> The deployed application and MCP endpoint must remain accessible through **January 31, 2027**, according to the competition requirement.
 
 <div align="right"><a href="#top">⬆️ Back to top</a></div>
 
