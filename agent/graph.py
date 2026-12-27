@@ -38,8 +38,125 @@ MAX_PRIOR_MESSAGE_CHARS = 450
 logger = logging.getLogger(__name__)
 
 
+_QUANTITY_WORDS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+}
+_QUANTITY_VALUE_RE = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+
+_QUANTITY_UPDATE_PATTERNS = (
+    # Quantity-first wording must be checked before broader item-first forms.
+    re.compile(
+        r"\b(?:set|change|update)\s+(?:the\s+)?quantity\s+to\s+"
+        rf"(?P<quantity>{_QUANTITY_VALUE_RE})\s+(?:for|of)\s+(?P<item>.+?)\s*[.!?]*$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:change|set|update|adjust)\s+(?:the\s+)?(?:quantity|qty)\s+(?:of|for)\s+"
+        rf"(?P<item>.+?)\s+(?:to|at)\s+(?P<quantity>{_QUANTITY_VALUE_RE})\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:change|set|update|adjust)\s+(?P<item>.+?)\s+(?:quantity|qty)\s+"
+        rf"(?:to|at)\s+(?P<quantity>{_QUANTITY_VALUE_RE})\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:set|change|update)\s+(?P<item>.+?)\s+to\s+"
+        rf"(?P<quantity>{_QUANTITY_VALUE_RE})\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:change|set|update|reduce|decrease|increase)\s+(?:the\s+)?"
+        rf"(?:quantity\s+)?(?:of\s+)?(?P<item>.+?)\s+from\s+{_QUANTITY_VALUE_RE}\s+to\s+"
+        rf"(?P<quantity>{_QUANTITY_VALUE_RE})\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def parse_quantity_update_request(user_text: str) -> dict | None:
+    """Parse an explicit exact-quantity command without guessing the cart item."""
+    if not isinstance(user_text, str):
+        return None
+
+    for pattern in _QUANTITY_UPDATE_PATTERNS:
+        match = pattern.search(user_text.strip())
+        if not match:
+            continue
+
+        item_query = match.group("item").strip().strip(" .,!?:;\"'")
+        item_query = re.sub(
+            r"\s+(?:in|on)\s+(?:my|the)\s+cart$",
+            "",
+            item_query,
+            flags=re.IGNORECASE,
+        ).strip()
+
+        # Preserve a user-specified restaurant so it can be checked against
+        # the current cart rather than silently ignored.
+        restaurant_query = None
+        restaurant_match = re.search(r"\s+from\s+(.+)$", item_query, re.IGNORECASE)
+        if restaurant_match:
+            restaurant_query = restaurant_match.group(1).strip().strip(" .,!?:;\"'")
+            item_query = item_query[:restaurant_match.start()].strip()
+
+        if not item_query:
+            return None
+
+        quantity_text = match.group("quantity").casefold()
+        quantity = _QUANTITY_WORDS.get(quantity_text)
+        if quantity is None:
+            quantity = int(quantity_text)
+
+        result = {
+            "item_query": item_query,
+            "quantity": quantity,
+        }
+        if restaurant_query:
+            result["restaurant_query"] = restaurant_query
+        return result
+
+    return None
+
+
+def match_exact_cart_item(items, item_query: str) -> tuple[dict | None, str]:
+    """Require one unique contiguous dish-name match in the current cart."""
+    wanted = re.findall(r"[a-z0-9]+", (item_query or "").casefold())
+    if not wanted or not isinstance(items, list):
+        return None, "missing"
+
+    matches = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "")
+        tokens = re.findall(r"[a-z0-9]+", name.casefold())
+        contains_exact_sequence = any(
+            tokens[index:index + len(wanted)] == wanted
+            for index in range(len(tokens) - len(wanted) + 1)
+        )
+        if contains_exact_sequence and item.get("dish_id"):
+            matches.append(item)
+
+    if not matches:
+        return None, "not_found"
+    if len(matches) > 1:
+        return None, "ambiguous"
+    return matches[0], "matched"
+
+
 ORDER_SIDE_EFFECT_TOOLS = {
     "add_to_cart",
+    "set_cart_item_quantity",
     "preview_order",
 }
 
@@ -98,6 +215,9 @@ def _has_clear_order_intent(user_text: str, turn_messages) -> bool:
 
     if not text:
         return False
+
+    if parse_quantity_update_request(text) is not None:
+        return True
 
     if EXPLICIT_ORDER_ACTION_RE.search(text):
         return True
@@ -240,7 +360,14 @@ ORDERING AND APPROVAL
 - When the user asks to add "one more", "another", or an item to an
   existing/current cart, ALWAYS call view_cart first in the current
   turn.
-- Match the requested dish against the returned cart item names.
+- For an explicit exact-quantity request (for example, "Change the quantity
+  of Idli Sambar (Combo) to 1"), ALWAYS inspect the current cart first. Match
+  the requested dish to exactly one cart item and call set_cart_item_quantity
+  with that item's exact dish_id and the requested quantity (1-99). This tool
+  replaces the quantity; add_to_cart increments it. Never use add_to_cart to
+  set an exact quantity. If the item is missing or ambiguous, ask the user to
+  clarify and do not change the cart. Quantity zero is not supported by this
+  tool; use the application's Remove control for removal.
 - Use the exact dish_id from the matching item in the current view_cart
   result. Never invent, reconstruct, or reuse a dish ID from old
   conversation history.
@@ -266,10 +393,11 @@ ORDERING AND APPROVAL
   add_to_cart with the exact verified dish ID and requested quantity. Default to
   one item unless the user specifies a quantity. Do not add multiple dishes unless
   variety/multiple items are requested. Stay within six tool calls per turn.
-- add_to_cart automatically previews and registers pending approval. After it
-  succeeds, show the exact restaurant, dish, quantity, unit price, subtotal,
-  delivery fee, total, and ETA returned by the preview; ask the user to approve
-  or reject that exact preview. It does not place an order.
+- add_to_cart and set_cart_item_quantity automatically generate a fresh
+  authoritative preview and register pending approval after a successful cart
+  change. Show the exact updated restaurant, items, quantities, unit prices,
+  subtotal, delivery fee, total, and ETA returned by the preview; ask the user
+  to approve or reject that exact preview. Neither operation places an order.
 - For totals above ₹2,000, explain that separate additional confirmation is
   required; never provide that confirmation yourself. Never call place_order.
   Approval and placement are explicit application actions performed by the user.
@@ -318,7 +446,7 @@ async def build_genie_graph(
         user_profile=user_profile,
     )
 
-    # Initialize Groq with the six model-facing tools.
+    # Initialize Groq with the seven model-facing tools.
     llm = create_chat_model(tools)
 
     async def assistant(state: MessagesState):
@@ -383,6 +511,9 @@ async def build_genie_graph(
         if latest_user_message is not None:
             user_text = latest_user_message.content
 
+            if isinstance(user_text, str) and parse_quantity_update_request(user_text):
+                return "quantity_update_lookup"
+
             if (
                 isinstance(user_text, str)
                 and is_existing_cart_add_request(user_text)
@@ -408,6 +539,17 @@ async def build_genie_graph(
                 AIMessage(content="", tool_calls=[tool_call])
             ]
         }
+
+    async def quantity_update_lookup(state: MessagesState):
+        """Retrieve the authoritative cart before setting an exact quantity."""
+        tool_call = {
+            "name": "view_cart",
+            "args": {},
+            "id": str(uuid4()),
+            "type": "tool_call",
+        }
+        logger.info("Exact quantity update detected; retrieving current cart.")
+        return {"messages": [AIMessage(content="", tool_calls=[tool_call])]}
 
     def route_after_assistant(state: MessagesState):
         """Route tool calls with per-turn execution limits."""
@@ -510,6 +652,22 @@ async def build_genie_graph(
 
         turn_messages = messages[latest_user_index + 1:]
 
+        # A completed exact-quantity operation already refreshed the preview.
+        if any(
+            isinstance(message, ToolMessage)
+            and getattr(message, "name", None) == "set_cart_item_quantity"
+            for message in turn_messages
+        ):
+            return "assistant"
+
+        user_text = messages[latest_user_index].content
+        quantity_request = (
+            parse_quantity_update_request(user_text)
+            if isinstance(user_text, str) else None
+        )
+        if quantity_request and find_tool_payloads(turn_messages, "view_cart"):
+            return "quantity_update_from_cart"
+
         # End immediately on a genuinely empty search instead of allowing a
         # second, broader search or a generic search-limit apology.
         search_payloads = find_tool_payloads(turn_messages, "search_restaurants")
@@ -588,7 +746,11 @@ async def build_genie_graph(
                 break
 
         if latest_user_index < 0:
-            return {"messages": [AIMessage(content="I couldn't identify the current order request.")]}
+            return {
+                "messages": [
+                    AIMessage(content="I couldn't identify the current order request.")
+                ]
+            }
 
         turn_messages = messages[latest_user_index + 1:]
         user_text = messages[latest_user_index].content
@@ -598,7 +760,16 @@ async def build_genie_graph(
             user_profile=user_profile,
         )
         if candidate is None:
-            return {"messages": [AIMessage(content="I couldn't verify an exact eligible menu match, so I haven't changed your cart.")]}
+            return {
+                "messages": [
+                    AIMessage(
+                        content=(
+                            "I couldn't verify an exact eligible menu match, "
+                            "so I haven't changed your cart."
+                        )
+                    )
+                ]
+            }
 
         tool_call = {
             "name": "add_to_cart",
@@ -616,6 +787,140 @@ async def build_genie_graph(
         )
         return {"messages": [AIMessage(content="", tool_calls=[tool_call])]}
 
+
+    async def quantity_update_from_cart(state: MessagesState):
+        """Set a cart quantity only after one unique current-cart name match."""
+        messages = state["messages"]
+        latest_user_index = next(
+            (index for index in range(len(messages) - 1, -1, -1)
+             if isinstance(messages[index], HumanMessage)),
+            -1,
+        )
+        if latest_user_index < 0:
+            return {
+                "messages": [
+                    AIMessage(
+                        content="I couldn't identify the quantity-change request."
+                    )
+                ]
+            }
+
+        user_text = messages[latest_user_index].content
+        request = parse_quantity_update_request(
+            user_text if isinstance(user_text, str) else ""
+        )
+        if request is None:
+            return {
+                "messages": [
+                    AIMessage(
+                        content=(
+                            "Please specify the dish name and the exact "
+                            "quantity you want."
+                        )
+                    )
+                ]
+            }
+
+        quantity = request["quantity"]
+        if not 1 <= quantity <= 99:
+            return {
+                "messages": [
+                    AIMessage(
+                        content=(
+                            "Please choose a quantity between 1 and 99. "
+                            "To remove an item, use the Remove control in the cart."
+                        )
+                    )
+                ]
+            }
+
+        turn_messages = messages[latest_user_index + 1:]
+        cart_payloads = find_tool_payloads(turn_messages, "view_cart")
+        if not cart_payloads:
+            return {
+                "messages": [
+                    AIMessage(
+                        content=(
+                            "I couldn't retrieve your current cart, "
+                            "so I haven't changed it."
+                        )
+                    )
+                ]
+            }
+
+        cart = cart_payloads[-1]
+        if not isinstance(cart, dict) or cart.get("status") == "error":
+            return {
+                "messages": [
+                    AIMessage(
+                        content=(
+                            "I couldn't retrieve your current cart, "
+                            "so I haven't changed it."
+                        )
+                    )
+                ]
+            }
+
+        restaurant_query = request.get("restaurant_query")
+        if restaurant_query:
+            normalize_name = lambda value: re.findall(
+                r"[a-z0-9]+", str(value or "").casefold()
+            )
+            if normalize_name(restaurant_query) != normalize_name(
+                cart.get("restaurant_name")
+            ):
+                return {
+                    "messages": [
+                        AIMessage(
+                            content=(
+                                "The restaurant you named does not match the "
+                                "restaurant in your current cart. I haven't "
+                                "changed anything."
+                            )
+                        )
+                    ]
+                }
+
+        item, match_status = match_exact_cart_item(
+            cart.get("items"),
+            request["item_query"],
+        )
+        if item is None:
+            if match_status == "ambiguous":
+                reply = (
+                    "More than one cart item matches that name. Please "
+                    "provide a more specific dish name; I haven't changed your cart."
+                )
+            else:
+                reply = (
+                    "I couldn't find that exact dish in your current cart. "
+                    "Please use its full cart item name; I haven't changed your cart."
+                )
+            return {"messages": [AIMessage(content=reply)]}
+
+        tool_call = {
+            "name": "set_cart_item_quantity",
+            "args": {
+                "dish_id": str(item["dish_id"]),
+                "quantity": quantity,
+            },
+            "id": str(uuid4()),
+            "type": "tool_call",
+        }
+        logger.info(
+            "Setting exact cart quantity: dish_id=%s quantity=%d",
+            item["dish_id"],
+            quantity,
+        )
+        return {"messages": [AIMessage(content="", tool_calls=[tool_call])]}
+
+    async def route_after_quantity_update(state: MessagesState):
+        """Run the exact setter only when a unique cart match was produced."""
+        latest_message = state["messages"][-1]
+        calls = getattr(latest_message, "tool_calls", []) or []
+        if any(call.get("name") == "set_cart_item_quantity" for call in calls):
+            return "tools"
+        return END
 
     async def existing_cart_add_from_cart(state: MessagesState):
         """Add one more copy using the exact ID from the current cart."""
@@ -831,6 +1136,8 @@ async def build_genie_graph(
     builder.add_node("empty_search_result", empty_search_result)
     builder.add_node("auto_order_from_menu", auto_order_from_menu)
     builder.add_node("existing_cart_lookup", existing_cart_lookup)
+    builder.add_node("quantity_update_lookup", quantity_update_lookup)
+    builder.add_node("quantity_update_from_cart", quantity_update_from_cart)
     builder.add_node("existing_cart_add", existing_cart_add_from_cart)
     builder.add_node("order_intent_blocked", order_intent_blocked)
     builder.add_node("tool_limit_reached", tool_limit_reached)
@@ -842,6 +1149,7 @@ async def build_genie_graph(
         {
             "assistant": "assistant",
             "existing_cart_lookup": "existing_cart_lookup",
+            "quantity_update_lookup": "quantity_update_lookup",
         },
     )
 
@@ -866,9 +1174,19 @@ async def build_genie_graph(
             "empty_search_result": "empty_search_result",
             "auto_order_from_menu": "auto_order_from_menu",
             "existing_cart_add": "existing_cart_add",
+            "quantity_update_from_cart": "quantity_update_from_cart",
         },
     )
     builder.add_edge("existing_cart_lookup", "tools")
+    builder.add_edge("quantity_update_lookup", "tools")
+    builder.add_conditional_edges(
+        "quantity_update_from_cart",
+        route_after_quantity_update,
+        {
+            "tools": "tools",
+            END: END,
+        },
+    )
     builder.add_conditional_edges(
         "existing_cart_add",
         route_after_existing_cart_add,

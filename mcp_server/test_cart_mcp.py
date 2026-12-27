@@ -1,6 +1,8 @@
-"""Test adding an eligible dish through the MCP server."""
+"""Test adding a dish and setting its exact quantity through MCP."""
 
 import asyncio
+from decimal import Decimal
+
 import httpx
 import httpx2
 
@@ -93,7 +95,7 @@ async def main():
                 "add_to_cart",
                 {
                     "dish_id": selected_dish["id"],
-                    "quantity": 1,
+                    "quantity": 2,
                 },
             )
             add_data = get_data(add_result, "add_to_cart")
@@ -107,14 +109,48 @@ async def main():
 
             found = any(
                 item["dish_id"] == selected_dish["id"]
-                and item["quantity"] == 1
+                and item["quantity"] == 2
                 for item in cart_data["items"]
             )
 
             if not found:
-                raise RuntimeError("Added dish was not found in the cart.")
+                raise RuntimeError("Added dish was not found in the cart at quantity 2.")
+
+            # Set an exact quantity (PATCH semantics), not an increment.
+            set_result = await client.call_tool(
+                "set_cart_item_quantity",
+                {
+                    "dish_id": selected_dish["id"],
+                    "quantity": 1,
+                },
+            )
+            set_data = get_data(set_result, "set_cart_item_quantity")
+            if not any(
+                item["dish_id"] == selected_dish["id"] and item["quantity"] == 1
+                for item in set_data["items"]
+            ):
+                raise RuntimeError("set_cart_item_quantity did not set the line to one.")
+
+            expected_subtotal = Decimal(str(selected_dish["price"]))
+            actual_subtotal = Decimal(str(set_data["subtotal"]))
+            if actual_subtotal != expected_subtotal:
+                raise RuntimeError(
+                    f"Subtotal was not recalculated for quantity one: "
+                    f"expected {expected_subtotal}, got {actual_subtotal}."
+                )
+
+            # Re-read from the backend to verify persistence.
+            final_cart_result = await client.call_tool("view_cart", {})
+            final_cart = get_data(final_cart_result, "view_cart")
+            found_final = any(
+                item["dish_id"] == selected_dish["id"] and item["quantity"] == 1
+                for item in final_cart["items"]
+            )
+            if not found_final:
+                raise RuntimeError("Final cart did not retain the exact quantity of one.")
 
             print("view_cart verification: SUCCESS")
+            print("set_cart_item_quantity: SUCCESS (2 -> 1)")
             print("Verified dish:", selected_dish["name"])
 
     print("\nSUCCESS: MCP cart operation verified.")

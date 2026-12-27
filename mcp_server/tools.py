@@ -1,4 +1,4 @@
-"""Eight authenticated food-commerce tools for Twiggy Genie."""
+"""Nine authenticated food-commerce tools for Twiggy Genie."""
 
 import re
 from typing import Any
@@ -49,7 +49,7 @@ def _validate_id(value: str, pattern: str, label: str) -> str:
 
 
 def register_tools(server: MCPServer) -> None:
-    """Register all eight required Twiggy Genie MCP tools."""
+    """Register all nine Twiggy Genie MCP tools."""
 
     # 1. Search restaurants
     @server.tool()
@@ -167,7 +167,35 @@ def register_tools(server: MCPServer) -> None:
             "/api/cart",
         )
 
-    # 5. Preview order
+    # 5. Set exact cart-item quantity
+    @server.tool()
+    async def set_cart_item_quantity(
+        dish_id: str,
+        quantity: int,
+    ) -> dict[str, Any]:
+        """Set an existing cart line to an exact quantity.
+
+        Unlike add_to_cart, this replaces the current quantity rather than
+        incrementing it. The authenticated backend revalidates the item and
+        profile, then increments the cart version.
+        """
+
+        dish_id = _validate_id(
+            dish_id,
+            r"D\d{4}",
+            "dish ID",
+        )
+
+        if isinstance(quantity, bool) or not isinstance(quantity, int) or not 1 <= quantity <= 99:
+            raise ToolError("Quantity must be an integer between 1 and 99.")
+
+        return await _call_backend(
+            "PATCH",
+            f"/api/cart/items/{dish_id}",
+            json_body={"quantity": quantity},
+        )
+
+    # 6. Preview order
     @server.tool()
     async def preview_order() -> dict[str, Any]:
         """Validate the cart and generate an order preview.
@@ -182,7 +210,7 @@ def register_tools(server: MCPServer) -> None:
             "/api/orders/preview",
         )
 
-    # 6. Place order
+    # 7. Place order
     @server.tool()
     async def place_order(
         approval_id: str,
@@ -211,7 +239,7 @@ def register_tools(server: MCPServer) -> None:
             },
         )
 
-    # 7. Track order
+    # 8. Track order
     @server.tool()
     async def track_order(order_id: str) -> dict[str, Any]:
         """Track an order and retrieve its current delivery status."""
@@ -226,7 +254,7 @@ def register_tools(server: MCPServer) -> None:
             f"/api/orders/{order_id}",
         )
 
-    # 8. Cancel order
+    # 9. Cancel order
     @server.tool()
     async def cancel_order(order_id: str) -> dict[str, Any]:
         """Request cancellation of an order.

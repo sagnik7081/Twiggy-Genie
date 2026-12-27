@@ -47,14 +47,20 @@ async def main():
         print(f"- {tool.name}")
         print(f"  Arguments: {list(tool.args.keys())}")
 
-    if "place_order" in actual_names:
+    protected_tools = {"place_order", "preview_order"}
+    if actual_names.intersection(protected_tools):
         raise AssertionError(
-            "place_order must not be directly exposed to the LLM."
+            "preview_order and place_order must not be directly exposed to the LLM."
         )
 
-    print("\nMCP tools discovered: 8")
+    if "set_cart_item_quantity" not in actual_names:
+        raise AssertionError(
+            "set_cart_item_quantity must be exposed to the LangGraph model."
+        )
+
+    print("\nMCP tools discovered: 9")
     print("LangChain tools exposed to LLM: 7")
-    print("Direct LLM access to place_order: BLOCKED")
+    print("Direct LLM access to preview_order/place_order: BLOCKED")
     print("SUCCESS: MCP-to-LangChain conversion passed.")
 
 

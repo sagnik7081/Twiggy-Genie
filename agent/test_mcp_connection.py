@@ -13,6 +13,7 @@ EXPECTED_TOOLS = {
     "get_menu",
     "add_to_cart",
     "view_cart",
+    "set_cart_item_quantity",
     "preview_order",
     "place_order",
     "track_order",
@@ -62,7 +63,7 @@ async def main():
 
     print("\nAuthenticated MCP connection: SUCCESS")
     print(f"Discovered tools: {len(actual_tools)}")
-    print("SUCCESS: Genie agent can access all 8 MCP tools.")
+    print("SUCCESS: Genie agent can access all 9 MCP tools.")
 
 
 if __name__ == "__main__":

@@ -73,19 +73,20 @@ def normalize_dish_query(value: Optional[str]) -> Optional[str]:
 
 
 
-# All eight tools must remain available on the MCP server.
+# All nine tools must remain available on the MCP server.
 EXPECTED_MCP_TOOLS = {
     "search_restaurants",
     "get_menu",
     "add_to_cart",
     "view_cart",
+    "set_cart_item_quantity",
     "preview_order",
     "place_order",
     "track_order",
     "cancel_order",
 }
 
-# Only these six tools are exposed directly to the LLM.
+# Seven tools are exposed directly to the LLM; preview and placement stay protected.
 MODEL_FACING_TOOLS = EXPECTED_MCP_TOOLS - {
     "place_order",
     "preview_order",
@@ -277,7 +278,7 @@ async def build_genie_tools(
             "conversation_id must be a valid UUID."
         ) from exc
 
-    # Confirm that the remote MCP server exposes all eight tools.
+    # Confirm that the remote MCP server exposes all nine tools.
     remote_tools = await list_remote_tools(access_token)
 
     remote_names = {
@@ -499,8 +500,90 @@ async def build_genie_tools(
 
         return await invoke("view_cart", {})
 
+
     # ---------------------------------------------------------
-    # 5. Preview order and register pending approval
+    # 5. Set an exact quantity for an existing cart item
+    # ---------------------------------------------------------
+
+    async def set_cart_item_quantity(
+        dish_id: str,
+        quantity: int,
+    ):
+        """Set an existing cart line to an exact quantity, then refresh preview."""
+
+        if (
+            isinstance(quantity, bool)
+            or not isinstance(quantity, int)
+            or not 1 <= quantity <= 99
+        ):
+            return {
+                "status": "cart_update_failed",
+                "cart_updated": False,
+                "error": "Quantity must be an integer between 1 and 99.",
+                "preview": None,
+                "approval": None,
+                "order_placed": False,
+            }
+
+        cart_result = await invoke(
+            "set_cart_item_quantity",
+            {"dish_id": dish_id, "quantity": quantity},
+        )
+
+        if isinstance(cart_result, dict) and cart_result.get("status") == "error":
+            error_message = str(
+                cart_result.get("error") or "Unknown cart update error."
+            )
+            logger.warning(
+                "Exact cart quantity update failed; skipping preview: %s",
+                error_message,
+            )
+            return {
+                "status": "cart_update_failed",
+                "cart_updated": False,
+                "error": error_message,
+                "preview": None,
+                "approval": None,
+                "order_placed": False,
+                "message": (
+                    "The cart quantity was not changed. Do not generate a new "
+                    "preview. Explain the backend error to the user."
+                ),
+            }
+
+        try:
+            order_result = await preview_order()
+        except Exception:
+            logger.exception(
+                "Cart quantity was updated, but preview generation failed."
+            )
+            return {
+                "status": "cart_updated_preview_failed",
+                "cart": cart_result,
+                "preview": None,
+                "approval": None,
+                "order_placed": False,
+                "message": (
+                    "The cart quantity was updated, but a fresh order preview "
+                    "could not be generated. Do not repeat the quantity update."
+                ),
+            }
+
+        return {
+            "status": "cart_updated_preview_ready",
+            "cart": cart_result,
+            "preview": order_result["preview"],
+            "approval": order_result["approval"],
+            "order_placed": False,
+            "message": (
+                "The cart quantity was set successfully. Show the updated cart "
+                "and fresh order preview, then ask for explicit user approval. "
+                "No order has been placed."
+            ),
+        }
+
+    # ---------------------------------------------------------
+    # 6. Preview order and register pending approval
     # ---------------------------------------------------------
 
     async def preview_order():
@@ -527,7 +610,7 @@ async def build_genie_tools(
         }
 
     # ---------------------------------------------------------
-    # 6. Track order
+    # 7. Track order
     # ---------------------------------------------------------
 
     async def track_order(order_id: str):
@@ -539,7 +622,7 @@ async def build_genie_tools(
         )
 
     # ---------------------------------------------------------
-    # 7. Cancel order
+    # 8. Cancel order
     # ---------------------------------------------------------
 
     async def cancel_order(order_id: str):
@@ -597,6 +680,19 @@ async def build_genie_tools(
             coroutine=view_cart,
             name="view_cart",
             description="View the current user's cart and its contents.",
+        ),
+        StructuredTool.from_function(
+            coroutine=set_cart_item_quantity,
+            name="set_cart_item_quantity",
+            description=(
+                "Set an existing cart item's quantity to an exact number (1-99); "
+                "this replaces the quantity and does not increment it. Use only "
+                "after view_cart in the current turn and only with the exact dish_id "
+                "from one uniquely matching cart item. Never guess an ID or use this "
+                "for add-one-more requests. After success, a fresh order preview and "
+                "pending approval are generated automatically; show them and ask for "
+                "explicit approval. This tool never places an order."
+            ),
         ),
         # StructuredTool.from_function(
         #     coroutine=preview_order,
