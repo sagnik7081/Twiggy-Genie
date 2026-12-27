@@ -44,7 +44,7 @@ ORDER_SIDE_EFFECT_TOOLS = {
 EXPLICIT_ORDER_ACTION_RE = re.compile(
     r"^\s*(?:please\s+)?order\b|"
     r"\bplace\s+(?:an?\s+)?order\b|"
-    r"\badd\s+.+?\s+to\s+(?:my\s+)?cart\b|"
+    r"\badd\s+.+?\s+to\s+(?:(?:my|the)\s+)?(?:(?:existing|current)\s+)?cart\b|"
     r"\b(?:i want|i'd like|i would like)\s+to order\b",
     re.IGNORECASE,
 )

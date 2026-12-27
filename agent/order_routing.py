@@ -16,7 +16,7 @@ _SERVING_COUNT_RE = re.compile(
 _ORDER_CUE_RE = re.compile(
     r"^\s*(?:please\s+)?order\b|"
     r"\bplace\s+(?:an?\s+)?order\b|"
-    r"\badd\s+.+?\s+to\s+(?:my\s+)?cart\b|"
+    r"\badd\s+.+?\s+to\s+(?:(?:my|the)\s+)?(?:(?:existing|current)\s+)?cart\b|"
     r"\b(?:i want|i'd like|i would like|can i have|could i have|"
     r"get me|please get(?: me)?|could you get me|can you get me)\b",
     re.IGNORECASE,
