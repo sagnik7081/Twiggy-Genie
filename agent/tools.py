@@ -103,7 +103,14 @@ def _extract_result(result):
         ]
 
         error_message = "\n".join(messages) or "Unknown MCP tool error."
-        raise RuntimeError(error_message)
+
+        logger.warning("MCP tool returned an error: %s", error_message)
+
+        return {
+            "status": "error",
+            "operation_completed": False,
+            "error": error_message,
+        }
 
     structured_content = getattr(
         result,
@@ -422,6 +429,30 @@ async def build_genie_tools(
                 "quantity": quantity,
             },
         )
+
+        # Stop immediately if the backend rejected the cart update.
+        if isinstance(cart_result, dict) and cart_result.get("status") == "error":
+            error_message = str(
+                cart_result.get("error") or "Unknown cart update error."
+            )
+
+            logger.warning(
+                "Cart update failed; skipping order preview: %s",
+                error_message,
+            )
+
+            return {
+                "status": "cart_update_failed",
+                "cart_updated": False,
+                "error": error_message,
+                "preview": None,
+                "approval": None,
+                "order_placed": False,
+                "message": (
+                    "The cart was not updated. Do not generate an order "
+                    "preview. Explain the failure to the user."
+                ),
+            }
 
         # Step 2: Generate preview and register approval.
         try:

@@ -25,8 +25,10 @@ from agent.tools import build_genie_tools
 from agent.order_routing import (
     build_empty_search_reply,
     find_tool_payloads,
+    is_existing_cart_add_request,
     search_result_is_empty,
     select_auto_order_candidate,
+    select_existing_cart_candidate,
 )
 
 
@@ -235,6 +237,16 @@ BUDGET AND DELIVERY
   estimate is returned. Never silently relax price, diet, allergen, or ETA limits.
 
 ORDERING AND APPROVAL
+- When the user asks to add "one more", "another", or an item to an
+  existing/current cart, ALWAYS call view_cart first in the current
+  turn.
+- Match the requested dish against the returned cart item names.
+- Use the exact dish_id from the matching item in the current view_cart
+  result. Never invent, reconstruct, or reuse a dish ID from old
+  conversation history.
+- If the requested item is not already in the cart, use the normal
+  restaurant search and menu verification workflow before adding it.
+- Never call add_to_cart with an unverified dish ID.
 - Treat "order ...", "get me ...", "please get ...", "I'd like ...", "I want
   [a specific dish]", or a specific dish with a serving count (e.g. "for two")
   as order intent when the item is sufficiently specific. Meal/category requests
@@ -356,6 +368,47 @@ async def build_genie_graph(
 
         return {"messages": [response]}
 
+    def route_from_start(state: MessagesState):
+        """Route existing-cart additions through a mandatory cart lookup."""
+
+        latest_user_message = next(
+            (
+                message
+                for message in reversed(state["messages"])
+                if isinstance(message, HumanMessage)
+            ),
+            None,
+        )
+
+        if latest_user_message is not None:
+            user_text = latest_user_message.content
+
+            if (
+                isinstance(user_text, str)
+                and is_existing_cart_add_request(user_text)
+            ):
+                return "existing_cart_lookup"
+
+        return "assistant"
+
+    async def existing_cart_lookup(state: MessagesState):
+        """Request the authoritative cart before adding another item."""
+
+        tool_call = {
+            "name": "view_cart",
+            "args": {},
+            "id": str(uuid4()),
+            "type": "tool_call",
+        }
+
+        logger.info("Existing-cart request detected; retrieving current cart.")
+
+        return {
+            "messages": [
+                AIMessage(content="", tool_calls=[tool_call])
+            ]
+        }
+
     def route_after_assistant(state: MessagesState):
         """Route tool calls with per-turn execution limits."""
 
@@ -471,6 +524,16 @@ async def build_genie_graph(
         ):
             return "assistant"
 
+        # Route existing-cart additions only after retrieving the current cart.
+        user_text = messages[latest_user_index].content
+
+        if (
+            isinstance(user_text, str)
+            and is_existing_cart_add_request(user_text)
+            and find_tool_payloads(turn_messages, "view_cart")
+        ):
+            return "existing_cart_add"
+
         completed_tool_calls = sum(
             isinstance(message, ToolMessage)
             for message in turn_messages
@@ -553,6 +616,82 @@ async def build_genie_graph(
         )
         return {"messages": [AIMessage(content="", tool_calls=[tool_call])]}
 
+
+    async def existing_cart_add_from_cart(state: MessagesState):
+        """Add one more copy using the exact ID from the current cart."""
+
+        messages = state["messages"]
+
+        latest_user_index = -1
+        for index in range(len(messages) - 1, -1, -1):
+            if isinstance(messages[index], HumanMessage):
+                latest_user_index = index
+                break
+
+        if latest_user_index < 0:
+            return {
+                "messages": [
+                    AIMessage(content="I couldn't identify the current request.")
+                ]
+            }
+
+        user_text = messages[latest_user_index].content
+        turn_messages = messages[latest_user_index + 1:]
+
+        candidate = select_existing_cart_candidate(
+            turn_messages,
+            user_text if isinstance(user_text, str) else "",
+        )
+
+        if candidate is None:
+            return {
+                "messages": [
+                    AIMessage(
+                        content=(
+                            "I couldn't uniquely match that dish in your "
+                            "current cart. Your cart has not been changed. "
+                            "Please specify the exact item name."
+                        )
+                    )
+                ]
+            }
+
+        tool_call = {
+            "name": "add_to_cart",
+            "args": {
+                "dish_id": candidate["dish_id"],
+                "quantity": candidate["quantity"],
+            },
+            "id": str(uuid4()),
+            "type": "tool_call",
+        }
+
+        logger.info(
+            "Adding existing cart item: dish_id=%s quantity=%s",
+            candidate["dish_id"],
+            candidate["quantity"],
+        )
+
+        return {
+            "messages": [
+                AIMessage(content="", tool_calls=[tool_call])
+            ]
+        }
+
+    def route_after_existing_cart_add(state: MessagesState):
+        """Execute add_to_cart only when a verified tool call exists."""
+
+        latest_message = state["messages"][-1]
+
+        tool_calls = getattr(latest_message, "tool_calls", []) or []
+
+        if any(
+            call.get("name") == "add_to_cart"
+            for call in tool_calls
+        ):
+            return "tools"
+
+        return END
 
     async def order_intent_blocked(state: MessagesState):
         """Block cart and preview operations for discovery-only requests."""
@@ -691,11 +830,20 @@ async def build_genie_graph(
     builder.add_node("tools", ToolNode(tools))
     builder.add_node("empty_search_result", empty_search_result)
     builder.add_node("auto_order_from_menu", auto_order_from_menu)
+    builder.add_node("existing_cart_lookup", existing_cart_lookup)
+    builder.add_node("existing_cart_add", existing_cart_add_from_cart)
     builder.add_node("order_intent_blocked", order_intent_blocked)
     builder.add_node("tool_limit_reached", tool_limit_reached)
     builder.add_node("search_limit_reached", search_limit_reached)
 
-    builder.add_edge(START, "assistant")
+    builder.add_conditional_edges(
+        START,
+        route_from_start,
+        {
+            "assistant": "assistant",
+            "existing_cart_lookup": "existing_cart_lookup",
+        },
+    )
 
     builder.add_conditional_edges(
         "assistant",
@@ -717,6 +865,16 @@ async def build_genie_graph(
             "assistant": "assistant",
             "empty_search_result": "empty_search_result",
             "auto_order_from_menu": "auto_order_from_menu",
+            "existing_cart_add": "existing_cart_add",
+        },
+    )
+    builder.add_edge("existing_cart_lookup", "tools")
+    builder.add_conditional_edges(
+        "existing_cart_add",
+        route_after_existing_cart_add,
+        {
+            "tools": "tools",
+            END: END,
         },
     )
     builder.add_edge("auto_order_from_menu", "tools")

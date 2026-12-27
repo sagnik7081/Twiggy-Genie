@@ -22,6 +22,17 @@ _ORDER_CUE_RE = re.compile(
     re.IGNORECASE,
 )
 
+_EXISTING_CART_ADD_RE = re.compile(
+    r"\b(?:add|put)\s+(?:(?:one|1)\s+more|another)\b.*?"
+    r"\bto\s+(?:(?:my|the)\s+)?(?:(?:existing|current)\s+)?cart\b",
+    re.IGNORECASE,
+)
+
+def is_existing_cart_add_request(user_text: str) -> bool:
+    """Identify requests to add another item to the existing cart."""
+
+    return bool(_EXISTING_CART_ADD_RE.search(user_text or ""))
+
 # Words used only to express an order, not to constrain the requested dish.
 _ORDER_FILLER_TOKENS = {
     "i", "want", "would", "like", "to", "can", "could", "please",
@@ -310,3 +321,74 @@ def select_auto_order_candidate(
         "dish_name": str(selected.get("name") or ""),
         "quantity": _extract_quantity(user_text),
     }
+
+def _contains_token_sequence(text_tokens: list[str], target_tokens: list[str]) -> bool:
+    """Check whether a complete token sequence occurs in another token list."""
+
+    if not target_tokens or len(target_tokens) > len(text_tokens):
+        return False
+
+    return any(
+        text_tokens[index:index + len(target_tokens)] == target_tokens
+        for index in range(len(text_tokens) - len(target_tokens) + 1)
+    )
+
+
+def select_existing_cart_candidate(
+    messages: list[Any],
+    user_text: str,
+) -> dict | None:
+    """Select an existing cart item using its authoritative dish ID."""
+
+    if not _EXISTING_CART_ADD_RE.search(user_text or ""):
+        return None
+
+    cart_payloads = find_tool_payloads(messages, "view_cart")
+    if not cart_payloads:
+        return None
+
+    cart = cart_payloads[-1]
+    items = cart.get("items")
+
+    if not isinstance(items, list):
+        return None
+
+    # Verify an explicitly named restaurant against the current cart.
+    restaurant_match = re.search(
+        r"\bfrom\s+(.+?)\s+to\s+",
+        user_text,
+        re.IGNORECASE,
+    )
+
+    if restaurant_match:
+        requested_restaurant = _tokens(restaurant_match.group(1))
+        cart_restaurant = _tokens(cart.get("restaurant_name"))
+
+        if not cart_restaurant or requested_restaurant != cart_restaurant:
+            return None
+
+    user_tokens = _tokens(user_text)
+    matches = []
+
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+
+        dish_name = str(item.get("name") or "").strip()
+        dish_id = str(item.get("dish_id") or "").strip()
+        dish_tokens = _tokens(dish_name)
+
+        if not dish_id or not _contains_token_sequence(user_tokens, dish_tokens):
+            continue
+
+        matches.append({
+            "dish_id": dish_id,
+            "dish_name": dish_name,
+            "quantity": 1,
+        })
+
+    # Never guess when no item or multiple items match.
+    if len(matches) != 1:
+        return None
+
+    return matches[0]

@@ -5,10 +5,11 @@ from types import SimpleNamespace
 
 from agent.order_routing import (
     build_empty_search_reply,
+    is_existing_cart_add_request,
     select_auto_order_candidate,
+    select_existing_cart_candidate,
     search_result_is_empty,
 )
-
 
 def tool_call_message(name, args, call_id="call-1"):
     return SimpleNamespace(
@@ -212,3 +213,103 @@ def test_auto_order_requires_jain_friendly_flag_for_jain_profile():
     )
 
     assert candidate is None
+
+def test_existing_cart_add_uses_verified_dish_id():
+    messages = [
+        tool_call_message("view_cart", {}, "cart-1"),
+        tool_result_message(
+            "view_cart",
+            {
+                "restaurant_name": "Sweet Corner 85",
+                "items": [
+                    {
+                        "dish_id": "D2125",
+                        "name": "Idli Sambar (Combo)",
+                        "quantity": 1,
+                    }
+                ],
+            },
+            "cart-1",
+        ),
+    ]
+
+    user_text = (
+        "Add one more Idli Sambar (Combo) "
+        "from Sweet Corner 85 to my existing cart."
+    )
+
+    assert is_existing_cart_add_request(user_text)
+
+    candidate = select_existing_cart_candidate(messages, user_text)
+
+    assert candidate == {
+        "dish_id": "D2125",
+        "dish_name": "Idli Sambar (Combo)",
+        "quantity": 1,
+    }
+
+
+def test_existing_cart_add_rejects_wrong_restaurant():
+    messages = [
+        tool_result_message(
+            "view_cart",
+            {
+                "restaurant_name": "Different Restaurant",
+                "items": [
+                    {
+                        "dish_id": "D2125",
+                        "name": "Idli Sambar (Combo)",
+                        "quantity": 1,
+                    }
+                ],
+            },
+        ),
+    ]
+
+    user_text = (
+        "Add one more Idli Sambar (Combo) "
+        "from Sweet Corner 85 to my existing cart."
+    )
+
+    assert select_existing_cart_candidate(messages, user_text) is None
+
+
+def test_existing_cart_add_rejects_missing_or_ambiguous_item():
+    user_text = (
+        "Add one more Idli Sambar (Combo) "
+        "from Sweet Corner 85 to my existing cart."
+    )
+
+    missing_item_messages = [
+        tool_result_message(
+            "view_cart",
+            {"restaurant_name": "Sweet Corner 85", "items": []},
+        ),
+    ]
+
+    ambiguous_item_messages = [
+        tool_result_message(
+            "view_cart",
+            {
+                "restaurant_name": "Sweet Corner 85",
+                "items": [
+                    {
+                        "dish_id": "D2125",
+                        "name": "Idli Sambar (Combo)",
+                    },
+                    {
+                        "dish_id": "D2126",
+                        "name": "Idli Sambar (Combo)",
+                    },
+                ],
+            },
+        ),
+    ]
+
+    assert select_existing_cart_candidate(
+        missing_item_messages, user_text
+    ) is None
+
+    assert select_existing_cart_candidate(
+        ambiguous_item_messages, user_text
+    ) is None
