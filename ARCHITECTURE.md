@@ -59,19 +59,42 @@
 
 ## 🧭 1. System overview
 
-Twiggy Genie is organized as a web client, an authenticated FastAPI commerce API, a PostgreSQL persistence layer, an MCP tool server, and a LangGraph-based conversational agent. The MCP server exposes commerce capabilities through Streamable HTTP. The agent uses authenticated MCP-backed tools to discover restaurants, inspect menus, and manage the cart.
+Twiggy Genie is organized as a web client, an authenticated FastAPI commerce API, a PostgreSQL persistence layer, an MCP tool server, and a LangGraph-based conversational agent. The MCP server exposes commerce capabilities through Streamable HTTP. The agent uses authenticated MCP-backed tools to discover restaurants, inspect menus, manage the cart, and track or cancel orders.
 
 ```mermaid
-flowchart TD
-    U([User]) --> FE[Web frontend<br/>HTML / CSS / JavaScript]
-    FE -->|HTTPS / REST| API[FastAPI commerce backend]
-    FE -->|Authenticated chat request| API
-    API --> DB[(PostgreSQL<br/>Neon)]
-    API --> AG[LangGraph agent]
-    AG --> LLM[Groq inference API<br/>GPT-OSS 120B]
-    AG -->|MCP client / bearer token| MCP[Authenticated MCP server<br/>Streamable HTTP]
-    MCP -->|Authenticated REST calls| API
+flowchart TB
+    U([👤 User])
+    EXT([External MCP client<br/>e.g. evaluator])
+
+    subgraph RENDER["☁️ Render Web Service"]
+        FE["Web frontend<br/>HTML / CSS / JS"]
+        API["FastAPI commerce backend<br/><b>enforces every rule</b>"]
+        AG["LangGraph agent"]
+        MCP["MCP server<br/>Streamable HTTP"]
+    end
+
+    DB[("PostgreSQL<br/>Neon")]
+    LLM["Groq inference API<br/>GPT-OSS 120B"]
+
+    U --> FE
+    FE -->|"REST and chat (authenticated)"| API
+    API -->|"chat turn"| AG
+    AG <-->|"inference"| LLM
+    AG -->|"MCP + bearer token"| MCP
+    EXT -->|"MCP + bearer token"| MCP
+    MCP -->|"authenticated REST"| API
+    AG -->|"register pending approval"| API
+    API --> DB
 ```
+
+### Core guarantees
+
+| Guarantee | How it is upheld |
+|---|---|
+| 🧠 The model never approves or places an order | The agent has no `preview_order` or `place_order` tool, and approval is an explicit user action |
+| ⚖️ The backend is the authority | Eligibility, prices, cart constraints, and approval state are decided in backend code |
+| 🧾 An approval covers one specific cart | The confirmation is short-lived, single-use, and tied to a cart version and snapshot |
+| 💰 Large orders need a second decision | Totals above ₹2,000 require a separate additional approval |
 
 In production, the frontend, FastAPI API, agent integration, and MCP Streamable HTTP endpoint are hosted together in one Render Web Service. PostgreSQL is a separate managed Neon database, and Groq is an external inference provider. Localhost addresses are for development only.
 
@@ -109,11 +132,7 @@ The backend is the commerce and policy enforcement layer. It owns authentication
 
 The backend is authoritative for item eligibility, cart constraints, price calculations, delivery estimates, approval state, and whether an order may be placed. The language model's response is never treated as proof that a backend operation succeeded.
 
-#### Confirmation and approval records
-
-The backend creates a short-lived `confirmation_id` when `/api/orders/preview` validates the live cart. The value is persisted in `OrderConfirmation` with the cart ID and version, an immutable cart snapshot, total, expiry, and used state. It is not a source-code constant or a model-generated identifier.
-
-After a successful cart update, the agent adapter sends that ID to `/api/orders/approvals`, creating a distinct persistent `approval_id` associated with the authenticated user and conversation. The interface records the user's primary approval and, when required, an additional approval. `/api/orders/place` accepts the approval ID; before creating an order, the backend rechecks ownership, approval state, confirmation expiry and use, snapshot integrity, and the current cart.
+Confirmation and approval records are described in [Section 3](#approval-lifecycle).
 
 ### 🐘 PostgreSQL and SQLAlchemy (`backend/app/db/`)
 
@@ -125,41 +144,30 @@ python -m app.db.seed
 
 ### 🔌 MCP server (`mcp_server/`)
 
-The MCP server uses Streamable HTTP transport, validates caller bearer tokens through its token verifier, and proxies tool operations to the FastAPI backend. It registers nine tools:
+The MCP server uses Streamable HTTP transport, validates caller bearer tokens through its token verifier, and proxies tool operations to the FastAPI backend. It registers nine tools. The LangGraph agent's model is given seven of them.
 
-| Tool | Responsibility |
-|---|---|
-| `search_restaurants` | Search restaurants using profile context and explicit filters |
-| `get_menu` | Retrieve menu and dish eligibility data |
-| `add_to_cart` | Add a verified dish or increment its quantity |
-| `view_cart` | Retrieve the current cart |
-| `set_cart_item_quantity` | Set an existing cart line to an exact quantity from 1 to 99 |
-| `preview_order` | Generate an order preview without placing an order |
-| `place_order` | Place an order using backend-verified approval |
-| `track_order` | Retrieve an order's status |
-| `cancel_order` | Request cancellation of an eligible order |
+| Tool | Responsibility | Model can call it? |
+|---|---|:---:|
+| `search_restaurants` | Search restaurants using profile context and explicit filters | ✅ |
+| `get_menu` | Retrieve menu and dish eligibility data | ✅ |
+| `add_to_cart` | Add a verified dish or increment its quantity | ✅ |
+| `view_cart` | Retrieve the current cart | ✅ |
+| `set_cart_item_quantity` | Set an existing cart line to an exact quantity from 1 to 99 | ✅ |
+| `track_order` | Retrieve an order's status | ✅ |
+| `cancel_order` | Request cancellation of an eligible order | ✅ |
+| `preview_order` | Generate an order preview without placing an order | ❌ Agent adapter only |
+| `place_order` | Place an order using backend-verified approval | ❌ |
 
-The public MCP endpoint and its authentication/resource-server configuration must remain stable for the competition evaluator. Keep the required tool names unchanged.
+> [!WARNING]
+> The public MCP endpoint and its authentication/resource-server configuration must remain stable for the competition evaluator. Keep the required tool names unchanged.
 
 ### 🧠 LangGraph agent (`agent/`)
 
-The LangGraph agent orchestrates the conversation and calls authenticated MCP-backed tools. It runs on Groq's inference API using the OpenAI GPT-OSS 120B model, identified as `openai/gpt-oss-120b`. LangChain ChatGroq integrates the model with the agent framework.
+The LangGraph agent orchestrates the conversation and calls authenticated MCP-backed tools. It runs on Groq's inference API using the OpenAI GPT-OSS 120B model (`openai/gpt-oss-120b`), integrated through LangChain ChatGroq.
 
-The model-facing tool set contains seven tools:
+**Exact-quantity requests.** The graph retrieves the current cart, uniquely matches the requested dish to a cart line, and calls `set_cart_item_quantity` with the actual dish ID. If the item is missing, multiple lines match, or the named restaurant does not match, the agent asks for clarification and leaves the cart unchanged.
 
-- `search_restaurants`
-- `get_menu`
-- `add_to_cart`
-- `view_cart`
-- `set_cart_item_quantity`
-- `track_order`
-- `cancel_order`
-
-The model is not given `preview_order` or `place_order` as direct tools. The agent adapter may call the preview endpoint internally after a successful cart change, then register a persistent pending-approval record. The model cannot approve an order or place it.
-
-For an exact-quantity request, the graph retrieves the current cart, uniquely matches the requested dish to a cart line, and calls `set_cart_item_quantity` with the actual dish ID. If the item is missing, multiple lines match, or the named restaurant does not match, the agent asks for clarification and leaves the cart unchanged.
-
-Both `add_to_cart` and `set_cart_item_quantity` are followed by a fresh authoritative preview and a persistent pending-approval record after a successful change. The agent reports the preview and asks the user to approve or reject it. A fresh preview does not itself approve or place the order.
+**After any cart change.** A successful `add_to_cart` or `set_cart_item_quantity` is followed by a fresh authoritative preview and a persistent pending-approval record. The agent reports the preview and asks the user to approve or reject it. A preview does not itself approve or place the order.
 
 ### ✨ LLM and agent framework
 
@@ -215,6 +223,8 @@ sequenceDiagram
     end
 
     API->>DB: Validate cart change and increment cart version
+    API-->>MCP: Updated cart
+    MCP-->>Agent: Successful change
     Agent->>MCP: Internal adapter call to preview_order
     MCP->>API: POST /api/orders/preview
     API->>DB: Validate cart and save short-lived confirmation
@@ -229,15 +239,20 @@ sequenceDiagram
     User->>UI: Explicitly approve or reject
     UI->>API: POST /api/orders/approvals/{approval_id}/primary
     API->>DB: Verify snapshot and record decision
-    opt Order total exceeds ₹2,000
-        User->>UI: Provide separate additional approval
-        UI->>API: POST /api/orders/approvals/{approval_id}/additional
-        API->>DB: Record additional decision
+
+    alt User rejects
+        API-->>UI: Decision recorded, no order placed
+    else User approves
+        opt Order total exceeds ₹2,000
+            User->>UI: Provide separate additional approval
+            UI->>API: POST /api/orders/approvals/{approval_id}/additional
+            API->>DB: Record additional decision
+        end
+        User->>UI: Choose Place order
+        UI->>API: POST /api/orders/place (approval_id)
+        API->>DB: Revalidate approval and cart, create order once
+        API-->>UI: Order confirmation
     end
-    User->>UI: Choose Place order
-    UI->>API: POST /api/orders/place (approval_id)
-    API->>DB: Revalidate approval and cart; create order once
-    API-->>UI: Order confirmation
 
     Note over Agent,DB: The model cannot approve or place the order.
 ```
@@ -255,12 +270,22 @@ sequenceDiagram
 
 ### Approval lifecycle
 
-- `/api/orders/preview` validates the current cart and generates a backend-owned `confirmation_id`.
-- The confirmation stores the cart ID and version, immutable snapshot, total, expiry, and single-use state.
-- `/api/orders/approvals` creates a persistent approval record linked to the authenticated user, conversation, and confirmation.
-- The interface records the primary decision through `/api/orders/approvals/{approval_id}/primary`.
-- For order totals **above ₹2,000**, the interface also records a separate decision through `/api/orders/approvals/{approval_id}/additional`.
-- `/api/orders/place` receives the `approval_id`; the backend checks ownership, approval state, expiry/use, snapshot integrity, and the current cart before order creation.
+The backend issues two separate, persistent identifiers. Neither is a source-code constant or model-generated.
+
+| Record | Created by | Holds |
+|---|---|---|
+| `confirmation_id` (`OrderConfirmation`) | `POST /api/orders/preview`, after validating the live cart | Cart ID and version, immutable cart snapshot, total, expiry, used state |
+| `approval_id` (`OrderApproval`) | `POST /api/orders/approvals`, called by the agent adapter | Link to the authenticated user, conversation, and confirmation |
+
+Decisions are recorded through `/api/orders/approvals/{approval_id}/primary` and, for totals **above ₹2,000**, `/api/orders/approvals/{approval_id}/additional`.
+
+Before creating an order, `POST /api/orders/place` rechecks:
+
+- [x] Approval ownership
+- [x] Approval state
+- [x] Confirmation expiry and single use
+- [x] Snapshot integrity
+- [x] The current cart
 
 <div align="right"><a href="#top">⬆️ Back to top</a></div>
 
