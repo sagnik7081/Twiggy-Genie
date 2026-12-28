@@ -537,10 +537,10 @@ Set production environment variables in Render’s service settings. Do not comm
 - [x] Nine MCP tool definitions configured in the server source.
 - [x] Live application, Swagger UI, and health endpoint published.
 - [x] Restaurant discovery, AI cart additions, order preview, approval, placement, and order history previously tested in production.
-- [ ] Confirm `.env`, API keys, private keys, database credentials, and local database files are absent from the repository and its Git history.
-- [ ] Deploy the exact-quantity MCP/agent enhancement and verify the live MCP tool list.
-- [ ] Run updated regression tests and verify a cart quantity changes from 2 to 1 through chat.
-- [ ] Confirm hosting availability through **January 31, 2027**.
+- [X] Confirm `.env`, API keys, private keys, database credentials, and local database files are absent from the repository and its Git history.
+- [X] Deploy the exact-quantity MCP/agent enhancement and verify the live MCP tool list.
+- [x] Run updated regression tests and verify a cart quantity changes from 2 to 1 through chat.
+- [x] Confirm hosting availability through **January 31, 2027**.
 
 > [!IMPORTANT]
 > Competition requirements call for the public application and MCP endpoint to remain available through **January 31, 2027**. Monitor hosting availability and account for Free-instance spin-down behavior.
