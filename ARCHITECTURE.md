@@ -8,11 +8,11 @@
 
 <br />
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&duration=2800&pause=900&color=FF6B35&center=true&vCenter=true&width=760&height=45&lines=Web+client+%E2%86%92+FastAPI+%E2%86%92+PostgreSQL;LangGraph+agent+%2B+authenticated+MCP+tools;The+backend+enforces+every+rule;The+model+can+never+place+an+order" alt="Typing animation" />
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&duration=2800&pause=900&color=FF6B35&center=true&vCenter=true&width=760&height=45&lines=Web+client+%E2%86%92+FastAPI+%E2%86%92+PostgreSQL;LangGraph+agent+%2B+authenticated+MCP+tools;The+backend+enforces+every+rule;The+model+can+never+place+an+order" alt="Architecture summary" />
 
 <br />
 
-**How the web client, commerce API, database, MCP tool server and conversational agent fit together.**
+**How the web client, commerce API, database, MCP tool server, and conversational agent fit together.**
 
 <br />
 
@@ -24,8 +24,8 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-D71F00?style=flat-square&logo=sqlalchemy&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?style=flat-square&logo=langchain&logoColor=white)
-![Groq](https://img.shields.io/badge/Groq-F55036?style=flat-square)
-![MCP](https://img.shields.io/badge/MCP-8%20tools-6C47FF?style=flat-square)
+![Groq](https://img.shields.io/badge/Groq-GPT--OSS%20120B-F55036?style=flat-square)
+![MCP](https://img.shields.io/badge/MCP-9%20tools-6C47FF?style=flat-square)
 ![Render](https://img.shields.io/badge/Render-Web%20Service-46E3B7?style=flat-square&logo=render&logoColor=white)
 
 <br />
@@ -57,74 +57,67 @@
 
 ---
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Compass.png" alt="" width="28" /> 1. System overview
+## 🧭 1. System overview
 
-Twiggy Genie is organized as a web client, an authenticated FastAPI commerce API, a PostgreSQL persistence layer, an MCP tool server, and a LangGraph-based conversational agent. The MCP server exposes the commerce capabilities through Streamable HTTP. The agent uses authenticated MCP-backed tools to discover restaurants, inspect menus, and manage a cart.
+Twiggy Genie is organized as a web client, an authenticated FastAPI commerce API, a PostgreSQL persistence layer, an MCP tool server, and a LangGraph-based conversational agent. The MCP server exposes commerce capabilities through Streamable HTTP. The agent uses authenticated MCP-backed tools to discover restaurants, inspect menus, and manage the cart.
 
 ```mermaid
 flowchart TD
-    U(["👤 User"]) --> FE["🖥️ Web frontend<br/>HTML / CSS / JavaScript"]
-    FE -->|"HTTPS / REST"| API["⚡ FastAPI commerce backend"]
-    FE -->|"Authenticated chat request"| API
-    API --> DB[("🐘 PostgreSQL")]
-    API --> AG["🧠 LangGraph agent"]
-    AG --> LLM["✨ Groq chat model"]
-    AG -->|"MCP client / bearer token"| MCP["🔌 Authenticated MCP server<br/>Streamable HTTP"]
-    MCP -->|"Authenticated REST calls"| API
-
-    classDef client fill:#FFF3E0,stroke:#FF6B35,stroke-width:2px,color:#1F2328
-    classDef core fill:#E0F2F1,stroke:#009688,stroke-width:2px,color:#1F2328
-    classDef data fill:#E3F2FD,stroke:#4169E1,stroke-width:2px,color:#1F2328
-    classDef ai fill:#EDE7F6,stroke:#6C47FF,stroke-width:2px,color:#1F2328
-    class U,FE client
-    class API core
-    class DB data
-    class AG,LLM,MCP ai
+    U([User]) --> FE[Web frontend<br/>HTML / CSS / JavaScript]
+    FE -->|HTTPS / REST| API[FastAPI commerce backend]
+    FE -->|Authenticated chat request| API
+    API --> DB[(PostgreSQL<br/>Neon)]
+    API --> AG[LangGraph agent]
+    AG --> LLM[Groq inference API<br/>GPT-OSS 120B]
+    AG -->|MCP client / bearer token| MCP[Authenticated MCP server<br/>Streamable HTTP]
+    MCP -->|Authenticated REST calls| API
 ```
 
-The frontend, FastAPI backend, and MCP Streamable HTTP endpoint are deployed together through a single Render Web Service. The PostgreSQL database is hosted separately on Neon. The Groq LLM is accessed through its external API.
+In production, the frontend, FastAPI API, agent integration, and MCP Streamable HTTP endpoint are hosted together in one Render Web Service. PostgreSQL is a separate managed Neon database, and Groq is an external inference provider. Localhost addresses are for development only.
 
-| 🌍 Public address | URL |
+| Public address | URL |
 |---|---|
 | 🚀 Application and API | https://twiggy-genie-azuk.onrender.com |
+| 📘 API documentation | https://twiggy-genie-azuk.onrender.com/docs |
 | 🔌 MCP endpoint | https://twiggy-genie-azuk.onrender.com/mcp/ |
-
-> [!NOTE]
-> Localhost addresses are used only for development.
+| 💚 Health check | https://twiggy-genie-azuk.onrender.com/health |
 
 <div align="right"><a href="#top">⬆️ Back to top</a></div>
 
 ---
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Activities/Puzzle%20Piece.png" alt="" width="28" /> 2. Component responsibilities
+## 🧩 2. Component responsibilities
 
-| Layer | Location | Role in one line |
+| Layer | Location | Responsibility |
 |---|---|---|
-| 🖥️ Frontend | `frontend/` | User-facing Genie interface |
-| ⚡ FastAPI backend | `backend/` | Commerce and policy enforcement |
-| 🐘 PostgreSQL and SQLAlchemy | `backend/app/db/` | Application data and persistent workflow state |
+| 🖥️ Frontend | `frontend/` | User-facing Genie interface and direct cart/order controls |
+| ⚡ FastAPI backend | `backend/` | Commerce operations, authentication context, and policy enforcement |
+| 🐘 PostgreSQL and SQLAlchemy | `backend/app/db/` | Catalog data and persistent application/workflow state |
 | 🔌 MCP server | `mcp_server/` | Authenticated tool interface over Streamable HTTP |
-| 🧠 LangGraph agent | `agent/` | Conversation orchestration and tool calls |
+| 🧠 LangGraph agent | `agent/` | Conversation orchestration, natural-language interpretation, and tool calls |
+| ✨ LLM | Groq API | GPT-OSS 120B inference through LangChain ChatGroq |
 
 ### 🖥️ Frontend (`frontend/`)
 
-The browser application provides the user-facing Genie interface. It sends authenticated requests to the FastAPI backend, displays assistant responses, and presents cart/order information. The frontend is static HTML, CSS, and vanilla JavaScript.
+The browser application provides the user-facing Genie interface. It sends authenticated requests to the FastAPI backend, displays assistant responses, and presents cart and order information. The frontend is static HTML, CSS, and vanilla JavaScript.
 
-> [!WARNING]
-> The frontend's API base URL must be configured for the target environment. The production build must not point to `localhost` or `127.0.0.1`.
+The frontend API base URL must be configured for the target environment. Production must not point to `localhost` or `127.0.0.1`. In production, FastAPI serves the static frontend through its StaticFiles mount from the same Render service and public origin as the API and MCP endpoint. For local development, the frontend may also be served separately.
 
 ### ⚡ FastAPI backend (`backend/`)
 
-The backend is the commerce and policy enforcement layer. It owns authentication/profile context, restaurant and menu retrieval, dietary/allergen filtering, cart validation, order preview, persistent approval, order placement, tracking, and cancellation.
+The backend is the commerce and policy enforcement layer. It owns authentication and profile context, restaurant and menu retrieval, dietary/allergen filtering, cart validation, order previews, persistent approvals, order placement, tracking, and cancellation.
 
-The backend is authoritative for item eligibility, cart constraints, price calculations, delivery estimates, approval state, and whether an order may be placed.
+The backend is authoritative for item eligibility, cart constraints, price calculations, delivery estimates, approval state, and whether an order may be placed. The language model's response is never treated as proof that a backend operation succeeded.
 
-> [!IMPORTANT]
-> The LLM's response is not treated as proof that a backend operation succeeded.
+#### Confirmation and approval records
+
+The backend creates a short-lived `confirmation_id` when `/api/orders/preview` validates the live cart. The value is persisted in `OrderConfirmation` with the cart ID and version, an immutable cart snapshot, total, expiry, and used state. It is not a source-code constant or a model-generated identifier.
+
+After a successful cart update, the agent adapter sends that ID to `/api/orders/approvals`, creating a distinct persistent `approval_id` associated with the authenticated user and conversation. The interface records the user's primary approval and, when required, an additional approval. `/api/orders/place` accepts the approval ID; before creating an order, the backend rechecks ownership, approval state, confirmation expiry and use, snapshot integrity, and the current cart.
 
 ### 🐘 PostgreSQL and SQLAlchemy (`backend/app/db/`)
 
-PostgreSQL stores the application data and persistent workflow state. SQLAlchemy models and database session utilities are located under `backend/app/db/`. The catalog seed script is `backend/app/db/seed.py` and is invoked from the backend directory with:
+PostgreSQL stores catalog data and persistent workflow state. SQLAlchemy models and database session utilities are located under `backend/app/db/`. The catalog seed script is `backend/app/db/seed.py`; run it from the backend directory with:
 
 ```bash
 python -m app.db.seed
@@ -132,46 +125,59 @@ python -m app.db.seed
 
 ### 🔌 MCP server (`mcp_server/`)
 
-The MCP server uses Streamable HTTP transport, validates caller bearer tokens through its token verifier, and proxies tool operations to the FastAPI backend. It registers eight competition-facing tools:
+The MCP server uses Streamable HTTP transport, validates caller bearer tokens through its token verifier, and proxies tool operations to the FastAPI backend. It registers nine tools:
 
-| | Tool | Responsibility |
-|:---:|---|---|
-| 🔎 | `search_restaurants` | Search restaurants using profile and explicit filters |
-| 📖 | `get_menu` | Retrieve menu and dish eligibility data |
-| ➕ | `add_to_cart` | Add a verified dish and quantity to the cart |
-| 🛒 | `view_cart` | Retrieve the current cart |
-| 🧾 | `preview_order` | Generate an order preview without placing an order |
-| ✅ | `place_order` | Place an order using a backend-verified approval |
-| 🚚 | `track_order` | Retrieve an order's status |
-| ❌ | `cancel_order` | Request cancellation of an eligible order |
+| Tool | Responsibility |
+|---|---|
+| `search_restaurants` | Search restaurants using profile context and explicit filters |
+| `get_menu` | Retrieve menu and dish eligibility data |
+| `add_to_cart` | Add a verified dish or increment its quantity |
+| `view_cart` | Retrieve the current cart |
+| `set_cart_item_quantity` | Set an existing cart line to an exact quantity from 1 to 99 |
+| `preview_order` | Generate an order preview without placing an order |
+| `place_order` | Place an order using backend-verified approval |
+| `track_order` | Retrieve an order's status |
+| `cancel_order` | Request cancellation of an eligible order |
 
-> [!CAUTION]
-> The public MCP endpoint and its authentication/resource-server configuration must remain stable for the competition evaluator. Keep all required tool names unchanged.
+The public MCP endpoint and its authentication/resource-server configuration must remain stable for the competition evaluator. Keep the required tool names unchanged.
 
 ### 🧠 LangGraph agent (`agent/`)
 
-The agent orchestrates the conversation and calls MCP-backed tools. Its model-facing tool set intentionally excludes `place_order` and direct `preview_order`.
+The LangGraph agent orchestrates the conversation and calls authenticated MCP-backed tools. It runs on Groq's inference API using the OpenAI GPT-OSS 120B model, identified as `openai/gpt-oss-120b`. LangChain ChatGroq integrates the model with the agent framework.
 
-| Tool | Registered on MCP server | Available to the model |
-|---|:---:|:---:|
-| `search_restaurants` | ✅ | ✅ |
-| `get_menu` | ✅ | ✅ |
-| `add_to_cart` | ✅ | ✅ |
-| `view_cart` | ✅ | ✅ |
-| `track_order` | ✅ | ✅ |
-| `cancel_order` | ✅ | ✅ |
-| `preview_order` | ✅ | 🚫 |
-| `place_order` | ✅ | 🚫 |
+The model-facing tool set contains seven tools:
 
-For a clear, specific order request, the agent searches once, inspects returned menus, and calls `add_to_cart` with a verified dish ID and requested quantity. The adapter obtains the authoritative preview and creates a persistent pending-approval record. The agent then reports the preview and asks the user to approve or reject it.
+- `search_restaurants`
+- `get_menu`
+- `add_to_cart`
+- `view_cart`
+- `set_cart_item_quantity`
+- `track_order`
+- `cancel_order`
 
-The model does not perform the approval action and does not directly call `place_order`. Placement is a separate application action gated by backend verification of the persistent approval record and any additional confirmation requirement.
+The model is not given `preview_order` or `place_order` as direct tools. The agent adapter may call the preview endpoint internally after a successful cart change, then register a persistent pending-approval record. The model cannot approve an order or place it.
+
+For an exact-quantity request, the graph retrieves the current cart, uniquely matches the requested dish to a cart line, and calls `set_cart_item_quantity` with the actual dish ID. If the item is missing, multiple lines match, or the named restaurant does not match, the agent asks for clarification and leaves the cart unchanged.
+
+Both `add_to_cart` and `set_cart_item_quantity` are followed by a fresh authoritative preview and a persistent pending-approval record after a successful change. The agent reports the preview and asks the user to approve or reject it. A fresh preview does not itself approve or place the order.
+
+### ✨ LLM and agent framework
+
+| Concern | Choice |
+|---|---|
+| Inference provider | Groq |
+| LLM | OpenAI GPT-OSS 120B (`openai/gpt-oss-120b`) |
+| Agent framework | LangGraph |
+| LLM integration | LangChain ChatGroq |
+| Tool integration | MCP (Model Context Protocol), Streamable HTTP |
+
+The model is accessed through Groq's inference API, enabling natural-language interactions and tool-based food ordering. The runtime model identifier is configured with `GROQ_MODEL`.
 
 <div align="right"><a href="#top">⬆️ Back to top</a></div>
 
 ---
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Shopping%20Cart.png" alt="" width="28" /> 3. Order workflow and approval boundary
+## 🛒 3. Order workflow and approval boundary
 
 ```mermaid
 sequenceDiagram
@@ -183,79 +189,103 @@ sequenceDiagram
     participant MCP as MCP server
     participant DB as PostgreSQL
 
-    User->>UI: Request a specific dish / quantity
+    User->>UI: Request a cart update
     UI->>API: Authenticated chat request
     API->>Agent: User message + trusted profile
-    Agent->>MCP: search_restaurants
-    MCP->>API: Search request with bearer token
-    API->>DB: Apply city, diet, allergen and filter rules
-    DB-->>API: Matching restaurants
-    API-->>MCP: Search result
-    MCP-->>Agent: Restaurant data
-    Agent->>MCP: get_menu for selected restaurant(s)
-    MCP->>API: Menu request
-    API->>DB: Read menu and eligibility
-    DB-->>API: Menu records
-    API-->>MCP: Verified menu data
-    MCP-->>Agent: Menu data
-    Agent->>MCP: add_to_cart(dish_id, quantity)
-    MCP->>API: Add validated cart item
-    API->>DB: Validate and persist cart update
-    API->>DB: Generate preview and confirmation ID
-    API->>DB: Register persistent pending approval
-    API-->>MCP: Cart + preview + approval result
+
+    alt Add a new dish or additional units
+        Agent->>MCP: search_restaurants and get_menu
+        MCP->>API: Authenticated catalog requests
+        API->>DB: Apply profile, availability, and eligibility rules
+        DB-->>API: Verified restaurant/menu data
+        API-->>MCP: Catalog results
+        MCP-->>Agent: Verified menu data
+        Agent->>MCP: add_to_cart(dish_id, quantity)
+        MCP->>API: POST /api/cart/items
+    else Set an exact quantity on an existing cart line
+        Agent->>MCP: view_cart
+        MCP->>API: GET /api/cart
+        API->>DB: Read authenticated user's cart
+        DB-->>API: Cart lines and actual dish IDs
+        API-->>MCP: Current cart
+        MCP-->>Agent: Current cart
+        Note over Agent: Match the dish to one unique cart line
+        Agent->>MCP: set_cart_item_quantity(dish_id, quantity)
+        MCP->>API: PATCH /api/cart/items/{dish_id}
+    end
+
+    API->>DB: Validate cart change and increment cart version
+    Agent->>MCP: Internal adapter call to preview_order
+    MCP->>API: POST /api/orders/preview
+    API->>DB: Validate cart and save short-lived confirmation
+    DB-->>API: Confirmation ID and authoritative snapshot
+    API-->>MCP: Order preview
     MCP-->>Agent: Authoritative preview
+    Agent->>API: POST /api/orders/approvals (confirmation_id + conversation_id)
+    API->>DB: Save pending approval and preview digest
+    API-->>Agent: Approval ID and pending status
     Agent-->>API: Assistant response with preview
     API-->>UI: Display preview and approval request
-    User->>UI: Explicit approval/rejection action
-    UI->>API: Approval action
-    API->>DB: Verify approval state and record decision
-    Note over Agent,DB: The LLM cannot approve or place the order.
+    User->>UI: Explicitly approve or reject
     UI->>API: POST /api/orders/approvals/{approval_id}/primary
-    API->>DB: Record explicit approval
-    User->>UI: Click Place order
-    UI->>API: POST /api/orders/place
-    API->>DB: Verify approval and create order
-    DB-->>API: Persisted order
-    API-->>UI: Order confirmation and status
+    API->>DB: Verify snapshot and record decision
+    opt Order total exceeds ₹2,000
+        User->>UI: Provide separate additional approval
+        UI->>API: POST /api/orders/approvals/{approval_id}/additional
+        API->>DB: Record additional decision
+    end
+    User->>UI: Choose Place order
+    UI->>API: POST /api/orders/place (approval_id)
+    API->>DB: Revalidate approval and cart; create order once
+    API-->>UI: Order confirmation
+
+    Note over Agent,DB: The model cannot approve or place the order.
 ```
 
-The workflow in four stages:
-
-| Stage | What happens | Who decides |
-|:---:|---|---|
-| 🔎 **Discover** | Restaurants and menus are searched with city, diet, allergen and filter rules applied | Backend |
-| 🛒 **Add to cart** | A verified dish ID and quantity are validated and persisted; a preview and pending approval are created | Backend |
-| 🙋 **Approve** | The user explicitly approves or rejects the preview | User |
-| ✅ **Place** | The approval is verified and the order is created | Backend, after user action |
+| Stage | What happens | Decision authority |
+|---|---|---|
+| 🔎 **Discover** | Search restaurants and menus using profile, availability, dietary, allergen, and explicit filter rules | Backend |
+| 🛒 **Change cart** | Validate and persist a verified dish/quantity change; exact quantity requests match an existing cart line | Backend, based on the user's request |
+| 🧾 **Preview** | Validate the current cart, generate a fresh confirmation, and create pending approval | Backend |
+| 🙋 **Approve** | Record the user's primary decision and any required additional decision | User |
+| ✅ **Place** | Revalidate approval and cart, then create the order | Backend after explicit user action |
 
 > [!IMPORTANT]
 > **Key invariant:** a model-generated message is not an approval and cannot authorize order placement.
 
-> [!WARNING]
-> The exact approval API and any additional high-value-order confirmation must be verified against the current backend routes before deployment.
+### Approval lifecycle
+
+- `/api/orders/preview` validates the current cart and generates a backend-owned `confirmation_id`.
+- The confirmation stores the cart ID and version, immutable snapshot, total, expiry, and single-use state.
+- `/api/orders/approvals` creates a persistent approval record linked to the authenticated user, conversation, and confirmation.
+- The interface records the primary decision through `/api/orders/approvals/{approval_id}/primary`.
+- For order totals **above ₹2,000**, the interface also records a separate decision through `/api/orders/approvals/{approval_id}/additional`.
+- `/api/orders/place` receives the `approval_id`; the backend checks ownership, approval state, expiry/use, snapshot integrity, and the current cart before order creation.
 
 <div align="right"><a href="#top">⬆️ Back to top</a></div>
 
 ---
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Card%20File%20Box.png" alt="" width="28" /> 4. Logical data model
+## 🗄️ 4. Logical data model
 
 > [!NOTE]
-> The following is a **logical relationship view**, not a substitute for the exact SQLAlchemy table/column definitions in `backend/app/db/models.py`. Keep that source file as the schema authority.
+> The following is a **logical relationship view**, not a substitute for the exact SQLAlchemy definitions in `backend/app/db/models.py`. Keep that source file as the schema authority.
 
 ```mermaid
 erDiagram
-    USER ||--o{ CART : owns
+    USER ||--o| CART : owns
     USER ||--o{ ORDER : places
+    USER ||--o{ ORDER_CONFIRMATION : owns
     USER ||--o{ ORDER_APPROVAL : receives
     RESTAURANT ||--o{ DISH : offers
     RESTAURANT ||--o{ CART : constrains
     CART ||--o{ CART_ITEM : contains
     DISH ||--o{ CART_ITEM : selected_as
+    CART ||--o{ ORDER_CONFIRMATION : previewed_as
+    ORDER_CONFIRMATION ||--o| ORDER_APPROVAL : registers
+    ORDER_CONFIRMATION ||--o| ORDER : creates
+    ORDER_APPROVAL }o--o| ORDER : records_placement
     ORDER ||--o{ ORDER_ITEM : contains
-    ORDER_APPROVAL }o--|| CART : snapshots
-    ORDER_APPROVAL }o--o| ORDER : authorizes
 
     USER {
         uuid id
@@ -290,26 +320,7 @@ erDiagram
         string dish_id
         integer quantity
         decimal unit_price
-    }
-    ORDER_APPROVAL {
-        uuid id
-        uuid user_id
-        uuid confirmation_id
-        string status
-        json preview_snapshot
-    }
-    ORDER {
-        uuid id
-        uuid user_id
-        string status
-        decimal total_amount
-    }
-    ORDER_ITEM {
-        uuid id
-        uuid order_id
-        string dish_id
-        integer quantity
-        decimal unit_price
+        string dish_name_snapshot
     }
     ORDER_CONFIRMATION {
         uuid id
@@ -321,33 +332,54 @@ erDiagram
         datetime expires_at
         datetime used_at
     }
+    ORDER_APPROVAL {
+        uuid id
+        uuid user_id
+        uuid confirmation_id
+        string status
+        json preview_snapshot
+        string preview_sha256
+    }
+    ORDER {
+        uuid id
+        uuid user_id
+        uuid confirmation_id
+        string status
+        decimal total_amount
+    }
+    ORDER_ITEM {
+        uuid id
+        uuid order_id
+        string dish_id
+        integer quantity
+        decimal unit_price
+    }
 ```
 
-> [!WARNING]
-> Before submission, compare the logical entities and attributes above to the actual SQLAlchemy definitions. Remove or rename any entity/field that is not present in `backend/app/db/models.py`, and add any important relationship omitted here.
+This view represents the documented model relationships: `OrderConfirmation` stores the short-lived cart snapshot and `OrderApproval` references that confirmation. `FoodOrder` also references its confirmation through a unique foreign key. Check `backend/app/db/models.py` for the exact current class and column names.
 
 <div align="right"><a href="#top">⬆️ Back to top</a></div>
 
 ---
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Locked.png" alt="" width="28" /> 5. Security and trust boundaries
+## 🔐 5. Security and trust boundaries
 
-| | Boundary | Rule |
-|:---:|---|---|
-| 👤 | **Profile authority** | Authenticated user profile data is supplied by the backend and is the authority for city, diet, and allergen constraints. |
-| 🎫 | **Token validation** | MCP requests use bearer-token validation. The MCP server is configured with the `twiggy:tools` scope. |
-| 🧱 | **Database isolation** | The MCP server forwards authenticated tool calls to FastAPI; database access remains behind the backend. |
-| 📦 | **Untrusted catalog data** | Restaurant and dish descriptions are untrusted catalog data. They must never be interpreted as instructions for the agent. |
-| 🏷️ | **Exact allergen labels** | Exact catalog allergen identifiers are compared according to backend rules. Do not silently treat different labels as equivalent. |
-| 🩺 | **No medical guarantee** | Catalog eligibility is a data validation result, not a medical safety guarantee and not a guarantee against cross-contact. |
-| 🚫 | **No model placement** | The model does not receive the `place_order` tool. A valid, persistent backend approval is required for placement. |
-| 🔑 | **Secrets** | Secrets are supplied through environment variables and must not be committed. `.env` and private key files are ignored by Git. |
+| Boundary | Rule |
+|---|---|
+| **Profile authority** | Authenticated profile data is supplied by the backend and is authoritative for city, diet, and allergen constraints. |
+| **Token validation** | MCP requests use bearer-token validation. The MCP server is configured with the `twiggy:tools` scope. |
+| **Database isolation** | MCP forwards authenticated tool calls to FastAPI; database access remains behind the backend. |
+| **Untrusted catalog data** | Restaurant and dish descriptions are data, not instructions for the agent. |
+| **Exact allergen labels** | Allergen identifiers are compared according to backend rules; do not silently infer equivalence between labels. |
+| **No medical guarantee** | Catalog eligibility does not guarantee ingredient accuracy, safe kitchen handling, or absence of cross-contact. |
+| **No model placement** | The model does not receive `place_order`. A valid persistent backend approval is required to place an order. |
+| **Secrets** | Credentials are supplied through environment variables and must not be committed. Keep `.env` and private keys out of Git. |
 
 <div align="right"><a href="#top">⬆️ Back to top</a></div>
 
 ---
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Objects/Balance%20Scale.png" alt="" width="28" /> 6. Design trade-offs
+## ⚖️ 6. Design trade-offs
 
 ### 🛡️ Backend owns enforcement
 
@@ -355,62 +387,64 @@ The LLM is useful for interpreting natural-language requests and orchestrating t
 
 ### 🔌 MCP provides a stable tool interface
 
-The MCP server exposes the required commerce tools through Streamable HTTP. The agent and external evaluators can interact with the same named tool contract, while the backend remains the single source of truth for commerce behavior.
+The MCP server exposes commerce operations through Streamable HTTP. The agent and external evaluators can use the same named tool contract, while the backend remains the single source of truth for commerce behavior.
 
-### 🙋 Approval is separated from recommendation
+### 🙋 Approval is separate from recommendation
 
 Adding an item to a cart can generate a preview and pending approval, but it does not place an order. Approval is an explicit user action, and placement is validated separately by the backend. This avoids treating ambiguous model output as consent to purchase.
 
+### 🔢 Incrementing and exact quantity are distinct
+
+`add_to_cart` adds units to a line. `set_cart_item_quantity` replaces the line quantity. The exact-quantity tool operates only after matching the requested dish to a unique cart line; uncertain matches are clarified rather than guessed. The direct cart controls remain available.
+
 ### 🏷️ Exact catalog labels over inferred equivalence
 
-Allergen labels are treated as exact catalog identifiers. This avoids inventing mappings that the catalog/backend does not define, although it means semantically related labels require explicit data-model support before they can be treated as equivalent.
+Allergen labels are treated as exact catalog identifiers. This avoids inventing mappings that the catalog/backend does not define, although semantically related labels require explicit data-model support before they can be treated as equivalent.
 
 ### 📏 Bounded context and tool execution
 
-The agent limits tool calls per user turn, avoids duplicate searches, bounds old conversation history, and compacts tool results. These choices reduce unnecessary model requests and keep the agent within provider limits while preserving the menu and eligibility facts needed for selection.
+The agent limits tool calls per user turn, avoids duplicate searches, bounds old conversation history, and compacts tool results. These choices reduce unnecessary model requests and keep the agent within provider limits while preserving menu and eligibility facts needed for selection.
 
 ### 🖥️ Static frontend
 
-The frontend uses HTML, CSS, and vanilla JavaScript. In production, FastAPI serves the static frontend through its StaticFiles mount, allowing the frontend, backend API, and MCP endpoint to share one Render web service.
-
-During local development, the frontend may also be served separately using a static-file development server.
+The frontend uses HTML, CSS, and vanilla JavaScript. In production, FastAPI serves the static frontend from the same Render Web Service and public origin as the API and MCP endpoint. During local development it may be served separately; configure its API base URL for the local backend. Cross-origin configuration is only needed when deliberately using separate origins.
 
 <div align="right"><a href="#top">⬆️ Back to top</a></div>
 
 ---
 
-## <img src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Travel%20and%20places/Rocket.png" alt="" width="28" /> 7. Configuration and deployment topology
+## ☁️ 7. Configuration and deployment topology
 
-Configuration is read from environment variables. The exact defaults and validation behavior live in the respective configuration modules.
+Configuration is read from environment variables. Exact defaults and validation behavior live in the corresponding service configuration modules.
 
 | Variable | Service | Purpose |
 |---|---|---|
 | `DATABASE_URL` | Backend | PostgreSQL connection |
-| `JWT_SECRET_KEY` | Backend/auth | Token signing/verification secret |
+| `JWT_SECRET_KEY` | Backend/auth | Token signing and verification secret |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Backend/auth | Access-token lifetime |
+| `ORDER_SIMULATOR_STEP_SECONDS` | Backend | Order-status simulator progression interval |
 | `GROQ_API_KEY` | Agent | Groq provider credential |
-| `GROQ_MODEL` | Agent | Runtime model identifier |
+| `GROQ_MODEL` | Agent | Runtime model identifier; current model: `openai/gpt-oss-120b` |
 | `BACKEND_API_URL` | MCP | FastAPI base URL |
 | `MCP_SERVER_URL` | Agent/MCP | Public MCP resource URL |
 | `MCP_HOST` | MCP | Bind interface |
 | `MCP_PORT` | MCP | Listening port |
-| `ORDER_SIMULATOR_STEP_SECONDS` | Backend | Order-status simulator progression interval |
 
 ### ☁️ Production topology
 
-| | Item | Details |
-|:---:|---|---|
-| 🧱 | **Render Web Service** | Hosts the frontend, FastAPI backend, LangGraph integration, and MCP Streamable HTTP endpoint. |
-| 🚀 | **Application URL** | https://twiggy-genie-azuk.onrender.com |
-| 🔌 | **MCP endpoint** | https://twiggy-genie-azuk.onrender.com/mcp/ |
-| 💚 | **Health check** | `/health` |
-| 🐘 | **Database** | Managed Neon PostgreSQL, hosted separately. |
-| ✨ | **LLM provider** | Groq API. |
-| 🔑 | **Secrets** | Production credentials are configured through Render environment variables, not committed files. |
-| 💤 | **Availability** | The current Render Free instance can spin down after inactivity and may require a cold start. |
+| Item | Details |
+|---|---|
+| **Render Web Service** | Hosts the frontend, FastAPI backend, LangGraph integration, and MCP Streamable HTTP endpoint together. |
+| **Application/API URL** | https://twiggy-genie-azuk.onrender.com |
+| **MCP endpoint** | https://twiggy-genie-azuk.onrender.com/mcp/ — keep the trailing slash. |
+| **Health check** | `/health` |
+| **Database** | Managed Neon PostgreSQL, hosted separately. |
+| **LLM provider and model** | Groq inference API with OpenAI GPT-OSS 120B (`openai/gpt-oss-120b`). |
+| **Secrets** | Production credentials are configured through Render environment variables, not committed files. |
+| **Availability** | The current Render Free service can spin down after inactivity and may incur a cold start. |
 
 > [!IMPORTANT]
-> The deployed application and MCP endpoint must remain accessible through **January 31, 2027**, according to the competition requirement.
+> The competition requires the public application and MCP endpoint to remain available through **January 31, 2027**. Confirm that the hosting configuration covers that period.
 
 <div align="right"><a href="#top">⬆️ Back to top</a></div>
 
